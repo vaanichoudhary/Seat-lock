@@ -1,61 +1,100 @@
+"""Fill the local database with 10 demo events (with photos and seats).
+
+Run from backend/:   python -m scripts.seed
+
+It KEEPS user accounts, and resets everything else (events, seats, bookings, payments).
+"""
 import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from app.core.security import hash_password
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.core.db import SessionLocal, engine
+from app.core.security import hash_password
 from app.models.model import Event, Seat, SeatStatus, User, UserRole
 
-ROWS = "ABCDEFGHIJ"      # 10 rows
-SEATS_PER_ROW = 50       # 10 x 50 = 500 seats
+# everything except "users", so your accounts survive a re-seed
+TABLES = "outbox, idempotency_keys, payments, booking_seats, bookings, seats, events"
 
-TABLES = "outbox, idempotency_keys, payments, booking_seats, bookings, seats, events, users"
+
+def photo(unsplash_id: str) -> str:
+    # free photos from Unsplash, resized by their CDN to 900px wide
+    return f"https://images.unsplash.com/photo-{unsplash_id}?w=900&q=80&auto=format&fit=crop"
+
+
+# name, description, days until event, sale opens in (hours, 0 = now), price, rows, seats per row, photo
+EVENTS = [
+    ("Flash Sale Concert", "500 seats, one second, good luck.", 30, 0, "500", 10, 50,
+     "1514525253161-7a46d19cd819"),
+    ("Neon Nights Live", "A night of synth-pop, lasers and a sold-out crowd.", 12, 0, "1499", 8, 20,
+     "1501386761578-eac5c94b800a"),
+    ("Coastline Music Festival", "Two stages, sunset sets and food trucks by the sea.", 45, 0, "2499", 10, 24,
+     "1470229722913-7c0e2dbbafd3"),
+    ("Holi Beats Festival", "Colours, dhol and DJs all afternoon.", 60, 48, "999", 8, 18,
+     "1540039155733-5bb30b53aa14"),
+    ("Indie Rock Night", "Three local bands, one loud basement.", 8, 0, "699", 6, 14,
+     "1493225457124-a3eb161ffa5f"),
+    ("Techno Warehouse", "Underground techno until sunrise.", 20, 0, "1199", 6, 16,
+     "1478147427282-58a87a120781"),
+    ("Jazz by the Lake", "Smooth jazz under the stars with a live quartet.", 15, 0, "899", 5, 12,
+     "1511192336575-5a79af67a629"),
+    ("Sax & Soul Sessions", "Late-night saxophone and soul. Small room, big sound.", 10, 0, "599", 5, 10,
+     "1415201364774-f6f0bb35f28f"),
+    ("Classical Symphony Evening", "The city orchestra plays Beethoven and Tchaikovsky.", 35, 24, "1799", 10, 22,
+     "1503095396549-807759245b35"),
+    ("Retro Bollywood Night", "Sing along to the 90s hits you know by heart.", 25, 0, "799", 8, 16,
+     "1516450360452-9312f5e86fc7"),
+]
 
 
 async def main() -> None:
-    # Safety: TRUNCATE is destructive, so refuse to run against a non-local database.
+    # Safety: refuse to run against a non-local database.
     if engine.url.host not in ("localhost", "127.0.0.1"):
         raise SystemExit(f"Refusing to seed non-local database: {engine.url.host}")
 
     async with SessionLocal() as session:
-        # 1. wipe everything and reset ids
+        # 1. wipe events and everything that hangs off them (users are kept)
         await session.execute(text(f"TRUNCATE TABLE {TABLES} RESTART IDENTITY CASCADE"))
 
-        # 2. organizer
-        organizer = User(
-            username="organizer1",
-            email="organizer@example.com",
-            password_hash=hash_password("organizer123"),
-            role=UserRole.ORGANIZER,
-        )
-        session.add(organizer)
-        await session.flush()  # sends the INSERT so organizer.id is filled in
+        # 2. organizer: reuse it if it already exists
+        organizer = await session.scalar(select(User).where(User.email == "organizer@example.com"))
+        if organizer is None:
+            organizer = User(
+                username="organizer1",
+                email="organizer@example.com",
+                password_hash=hash_password("organizer123"),
+                role=UserRole.ORGANIZER,
+            )
+            session.add(organizer)
+            await session.flush()  # sends the INSERT so organizer.id is filled in
 
-        # 3. event
+        # 3. events + seats (A1..A20, B1..B20, ...)
         now = datetime.now(timezone.utc)
-        event = Event(
-            organizer_id=organizer.id,
-            name="Flash Sale Concert",
-            description="500 seats, one second, good luck.",
-            starts_at=now + timedelta(days=30),
-            sale_opens_at=now,
-            ticket_price=Decimal("500.00"),
-        )
-        session.add(event)
-        await session.flush()
-
-        # 4. seats: A1..A50, B1..B50, ... J1..J50
-        session.add_all(
-            Seat(event_id=event.id, seat_number=f"{row}{n}", status=SeatStatus.AVAILABLE)
-            for row in ROWS
-            for n in range(1, SEATS_PER_ROW + 1)
-        )
+        this_hour = now.replace(minute=0, second=0, microsecond=0)
+        total_seats = 0
+        for name, desc, days, sale_hours, price, rows, per_row, photo_id in EVENTS:
+            event = Event(
+                organizer_id=organizer.id,
+                name=name,
+                description=desc,
+                photo_url=photo(photo_id),
+                # 13:30 UTC = 7:00 pm in India, so every show starts at a sensible time
+                starts_at=(now + timedelta(days=days)).replace(hour=13, minute=30, second=0, microsecond=0),
+                sale_opens_at=this_hour + timedelta(hours=sale_hours),
+                ticket_price=Decimal(price),
+            )
+            session.add(event)
+            await session.flush()
+            session.add_all(
+                Seat(event_id=event.id, seat_number=f"{chr(65 + r)}{n}", status=SeatStatus.AVAILABLE)
+                for r in range(rows)
+                for n in range(1, per_row + 1)
+            )
+            total_seats += rows * per_row
 
         await session.commit()
-        print(f"Seeded organizer id={organizer.id}, event id={event.id}, "
-              f"{len(ROWS) * SEATS_PER_ROW} seats")
+        print(f"Seeded {len(EVENTS)} events with {total_seats} seats (organizer id={organizer.id})")
 
     await engine.dispose()  # close the pool so the script exits cleanly
 
