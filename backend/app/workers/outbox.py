@@ -12,7 +12,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import BookingSeat, OutboxEvent, Seat, User
+from app.models import Booking, BookingSeat, Event, OutboxEvent, Seat, User
+from app.services.email import send_email
+from app.services.email_templates import booking_confirmed_email
 
 logger = logging.getLogger("seatlock.outbox")
 
@@ -20,16 +22,30 @@ BATCH_SIZE = 20
 
 
 async def _send_booking_confirmed(db: AsyncSession, event: OutboxEvent) -> None:
+    # 1. gather everything the email shows (the note only has ids)
+    booking = await db.get(Booking, event.payload["booking_id"])
     user = await db.get(User, event.payload["user_id"])
-    seats = await db.execute(
+    show = await db.get(Event, booking.event_id)
+    seats = list((await db.execute(
         select(Seat.seat_number)
         .join(BookingSeat, BookingSeat.seat_id == Seat.id)
-        .where(BookingSeat.booking_id == event.payload["booking_id"])
+        .where(BookingSeat.booking_id == booking.id)
         .order_by(Seat.id)
-    )
-    # a real app would call an email service (SES, SendGrid, ...) here
-    logger.info("EMAIL to %s: booking #%s confirmed, seats %s",
-                user.email, event.payload["booking_id"], ", ".join(seats.scalars()))
+    )).scalars())
+
+    # 2. build it (email_templates.py) and send it (email.py).
+    # If sending fails, the error goes up to process_outbox_once: attempts += 1, retry next run.
+    await send_email(booking_confirmed_email(
+        to=user.email,
+        username=user.username,
+        booking_id=booking.id,
+        event_name=show.name,
+        starts_at=show.starts_at,
+        seats=seats,
+        total=booking.total_amount,
+        booking_url=f"{settings.frontend_url}/bookings/{booking.id}",
+    ))
+    logger.info("EMAIL to %s: booking #%s confirmed, seats %s", user.email, booking.id, ", ".join(seats))
 
 
 async def _send_refund_required(db: AsyncSession, event: OutboxEvent) -> None:
