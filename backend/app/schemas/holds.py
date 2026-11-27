@@ -23,7 +23,7 @@ class HoldResponse(BaseModel):
 
 
 class MyHoldResponse(BaseModel):
-    seat_ids: list[int]              # empty if you hold nothing
+    seat_ids: list[int]
     held_until: datetime | None
 
 

@@ -11,7 +11,7 @@ from app.core.security import (
     DUMMY_HASH, create_access_token, create_refresh_token,
     decode_token, hash_password, verify_password,
 )
-from app.models import User
+from app.models import OutboxEvent, User
 from app.schemas.auth import (
     LoginRequest, RefreshRequest, RegisterRequest, TokenResponse, UserOut,
 )
@@ -32,6 +32,8 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     user = User(username=body.username, email=body.email.lower(), password_hash=hashed)
     db.add(user)
     try:
+        await db.flush()
+        db.add(OutboxEvent(event_type="user.registered", payload={"user_id": user.id}))
         await db.commit()
     except IntegrityError:
         await db.rollback()
@@ -44,7 +46,7 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == body.email.lower()))
     user = result.scalar_one_or_none()
 
-    # always run one verify, so response time doesn't reveal whether the email exists
+    # always verify a hash so response time doesn't reveal whether the email exists
     hashed = user.password_hash if user else DUMMY_HASH
     ok = await run_in_threadpool(verify_password, body.password, hashed)
 

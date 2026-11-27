@@ -1,8 +1,7 @@
-"""Tidy up holds and bookings whose time ran out.
+"""Release expired holds and bookings.
 
-The hold/booking code already treats expired things as free, so this job is
-not needed for correctness. It makes what users SEE correct: the seat map
-shows the seat as available again, and "my bookings" says expired, not pending.
+Not required for correctness (expired holds are already treated as free);
+it keeps seat maps and booking statuses accurate.
 """
 import logging
 from dataclasses import dataclass
@@ -28,9 +27,7 @@ class CleanupResult:
 async def run_cleanup_once(db: AsyncSession) -> CleanupResult:
     now = datetime.now(timezone.utc)
 
-    # 1. pending bookings past their expiry -> expired, and free their seats.
-    # SKIP LOCKED: if a request (say, a payment webhook) is working on a booking
-    # right now, leave it alone; that request decides, and we retry next run.
+    # expire overdue bookings; SKIP LOCKED leaves ones a request (e.g. a webhook) is handling
     result = await db.execute(
         select(Booking)
         .where(Booking.status == BookingStatus.PENDING, Booking.expires_at <= now)
@@ -43,9 +40,7 @@ async def run_cleanup_once(db: AsyncSession) -> CleanupResult:
         await release_booking(db, booking, BookingStatus.EXPIRED)
     await db.commit()
 
-    # 2. held seats whose hold ran out -> available.
-    # Seats that belong to an active booking are skipped: only booking code
-    # (step 1, cancel, webhook) may free those, so a booking never loses its seats.
+    # release expired holds, except seats owned by an active booking
     in_booking = select(BookingSeat.seat_id).where(BookingSeat.active)
     result = await db.execute(
         update(Seat)

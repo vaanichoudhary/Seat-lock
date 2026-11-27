@@ -30,8 +30,7 @@ class EventUpdate(BaseModel):
 
     @model_validator(mode="after")
     def sale_opens_before_start(self):
-        # only checkable when the client sends both; the route must also
-        # check against the stored value when only one is sent
+        # partial updates are re-checked in the route against stored values
         if self.starts_at and self.sale_opens_at and self.sale_opens_at >= self.starts_at:
             raise ValueError("sale_opens_at must be before starts_at")
         return self
@@ -60,5 +59,5 @@ class SeatOut(BaseModel):
 
 
 class BulkSeatsRequest(BaseModel):
-    rows: int = Field(ge=1, le=26)             # 3 -> rows A, B, C
-    seats_per_row: int = Field(ge=1, le=100)   # 10 -> A1..A10
+    rows: int = Field(ge=1, le=26)  # one letter per row
+    seats_per_row: int = Field(ge=1, le=100)

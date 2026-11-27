@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import Depends
 from app.core.config import settings
@@ -16,13 +17,11 @@ from app.workers.cleanup import run_cleanup_once
 from app.workers.outbox import process_outbox_once
 from app.workers.runner import run_periodically
 
-# show our own INFO logs (uvicorn only sets up logging for its own messages)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # everything before `yield` runs once when the server starts
     tasks = []
     if settings.run_workers:
         tasks = [
@@ -30,18 +29,36 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(run_periodically("outbox", process_outbox_once, settings.outbox_interval_seconds)),
         ]
     yield
-    # everything after `yield` runs once when the server stops
     for task in tasks:
         task.cancel()
-    await asyncio.gather(*tasks, return_exceptions=True)  # wait until they have really stopped
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 app= FastAPI(title="Seat Lock", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(auth.router)
 app.include_router(events.router)
 app.include_router(holds.router)
 app.include_router(bookings.router)
 app.include_router(payments.router)
+
+@app.get("/")
+async def root():
+    return {"app": "Seat Lock API", "docs": "/docs"}
+
+
+@app.get("/health")
+async def health_simple():
+    # liveness probe for the hosting platform
+    return {"status": "ok"}
+
 
 @app.get('/health/db')
 async def health(db: AsyncSession=Depends(get_db)):
@@ -50,6 +67,8 @@ async def health(db: AsyncSession=Depends(get_db)):
 
 @app.get("/health/redis")
 async def health_redis():
+    if redis_client is None:
+        return {"redis": "not configured"}
     result = await redis_client.ping()
     return {"redis": result}
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 
-// Wrap a page in this to send logged-out visitors to /login (and back here afterwards).
+// Redirects logged-out visitors to /login, returning them here afterwards.
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
   const location = useLocation()

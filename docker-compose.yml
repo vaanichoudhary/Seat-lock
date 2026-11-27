@@ -15,12 +15,12 @@ services:
     ports:
       - "6379:6379"
 
-  # fake mail server for development: catches every email, sends nothing for real
+  # local SMTP catcher, web UI at http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.33
     ports:
-      - "1025:1025"   # SMTP: the backend sends mail to this port
-      - "8025:8025"   # inbox in your browser: http://localhost:8025
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   db_data:

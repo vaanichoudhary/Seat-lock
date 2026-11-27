@@ -9,7 +9,6 @@ import { LoginPage } from './pages/LoginPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
 import { OrganizerPage } from './pages/OrganizerPage'
 
-// Which page to show for which URL. Everything sits inside <Layout> (the top bar).
 export default function App() {
   return (
     <AuthProvider>

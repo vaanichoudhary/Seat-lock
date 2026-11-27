@@ -92,7 +92,6 @@ class Seat(TimestampMixin, Base):
         UniqueConstraint("event_id", "seat_number", name="uq_seat_per_event"),
         Index("ix_seats_event_status", "event_id", "status"),
         check_in("status", SeatStatus, "ck_seats_status"),
-        # a HELD seat must always say who holds it and until when
         CheckConstraint(
             "status <> 'held' OR (held_by_user_id IS NOT NULL AND held_until IS NOT NULL)",
             name="ck_seats_held_has_owner_and_expiry",
@@ -126,7 +125,7 @@ class Booking(TimestampMixin, Base):
 class BookingSeat(Base):
     __tablename__ = "booking_seats"
     __table_args__ = (
-        # a seat can belong to at most ONE active booking, even if app code has a bug
+        # a seat can be in at most one active booking, enforced by the database
         Index(
             "uq_one_active_booking_per_seat",
             "seat_id",

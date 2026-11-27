@@ -1,10 +1,4 @@
-"""What the emails SAY and LOOK like. No sending here, just building text.
-
-Email apps (Gmail, Outlook...) are very old-fashioned about HTML:
-- no <style> blocks or CSS files: styles must be written on each tag (style="...")
-- layouts use <table>, because flexbox/grid don't work in many mail apps
-- no JavaScript at all
-"""
+"""Email content. HTML uses inline styles and tables for mail-client compatibility."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape
@@ -18,7 +12,7 @@ BRAND = "#9333ea"
 def _when(dt: datetime) -> str:
     # "Sat, 5 Dec 2026 · 7:00 PM IST"
     t = dt.astimezone(IST)
-    hour = t.hour % 12 or 12   # 19 -> 7, 0 -> 12
+    hour = t.hour % 12 or 12
     return f"{t:%a}, {t.day} {t:%b %Y} · {hour}:{t:%M %p} IST"
 
 
@@ -46,8 +40,7 @@ def booking_confirmed_email(
         f"- Seat Lock"
     )
 
-    # escape(): the event name is typed by an organizer. Without escaping, a name like
-    # "<script>..." or "<a href=evil>" would become real HTML inside our email.
+    # user-supplied values must be escaped before going into HTML
     e_name, e_user = escape(event_name), escape(username)
     rows = "".join(
         f'<tr><td style="padding:6px 0;color:#6b7280">{label}</td>'
@@ -95,3 +88,42 @@ def booking_confirmed_email(
 </body></html>"""
 
     return Email(to=to, subject=f"Confirmed: {event_name} · booking #{booking_id}", text=text, html=html)
+
+
+def welcome_email(*, to: str, username: str, events_url: str) -> Email:
+    text = (
+        f"Hi {username},\n\n"
+        f"Welcome to Seat Lock! Your account is ready.\n\n"
+        f"Pick a show, choose your seats and they're held for you for a few minutes\n"
+        f"while you pay, so nobody else can grab them.\n\n"
+        f"Browse events: {events_url}\n\n"
+        f"- Seat Lock"
+    )
+    e_user = escape(username)
+    html = f"""\
+<!doctype html>
+<html><body style="margin:0;padding:0;background:#f4f4f8;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f8;padding:32px 12px">
+<tr><td align="center">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+         style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e7eb">
+    <tr><td style="background:{BRAND};padding:20px 28px;color:#ffffff;font-size:20px;font-weight:bold">
+      &#127903; Seat<span style="color:#fbcfe8">Lock</span>
+    </td></tr>
+    <tr><td style="padding:28px">
+      <h1 style="margin:0 0 8px;font-size:24px;color:#111827">Welcome, {e_user}!</h1>
+      <p style="margin:0 0 20px;color:#6b7280;line-height:1.5">
+        Your account is ready. Pick a show, choose your seats, and they're held for you
+        for a few minutes while you pay, so nobody else can grab them.
+      </p>
+      <p style="margin:28px 0 8px;text-align:center">
+        <a href="{escape(events_url)}" style="display:inline-block;background:{BRAND};color:#ffffff;
+           text-decoration:none;font-weight:bold;padding:12px 28px;border-radius:10px">Browse events</a>
+      </p>
+    </td></tr>
+  </table>
+  <p style="color:#9ca3af;font-size:12px;margin-top:16px">Seat Lock · you got this because you signed up.</p>
+</td></tr>
+</table>
+</body></html>"""
+    return Email(to=to, subject="Welcome to Seat Lock", text=text, html=html)

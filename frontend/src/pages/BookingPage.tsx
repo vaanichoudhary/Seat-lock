@@ -5,9 +5,7 @@ import { Countdown } from '../components/Countdown'
 import { Poster } from '../components/Poster'
 import { formatDate, formatMoney, formatShortDate } from '../format'
 
-// One idempotency key per booking, kept for this browser tab. If the page reloads or
-// "Pay" is clicked twice, the same key is sent again, so the backend replays the first
-// answer instead of charging twice.
+// One idempotency key per booking (per tab), so reloads and double clicks never charge twice.
 function idempotencyKeyFor(bookingId: number): string {
   const storageKey = `seatlock.pay-key.${bookingId}`
   let key = sessionStorage.getItem(storageKey)
@@ -42,7 +40,6 @@ export function BookingPage() {
     api<Booking>(`/bookings/${bookingId}`).then(setBooking).catch((e) => setError(e.message))
   }, [bookingId])
 
-  // the booking only has event_id, so fetch the event for its name and poster
   const eventId = booking?.event_id
   useEffect(() => {
     if (eventId) api<EventT>(`/events/${eventId}`).then(setEvent).catch(() => {})
@@ -60,7 +57,7 @@ export function BookingPage() {
     }
   }
 
-  // step 1: create the payment (with a real gateway, we'd now redirect to its page)
+  // with a real gateway this would redirect to its hosted payment page
   const startPayment = () => act(async () => {
     const p = await api<Payment>(`/bookings/${bookingId}/pay`, {
       method: 'POST',
@@ -69,7 +66,7 @@ export function BookingPage() {
     setPayment(p)
   })
 
-  // step 2 (dev only): pretend to be the gateway finishing the payment
+  // demo only: act as the gateway completing the payment
   const finishPayment = (outcome: 'succeeded' | 'failed') => act(async () => {
     await api<GatewayResult>(`/payments/mock/${payment!.gateway_ref}/complete`, {
       method: 'POST',

@@ -2,7 +2,7 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-// "Sat, 20 Dec · 7:00 pm" — the short style event apps use on cards
+// "Sat, 20 Dec · 7:00 pm"
 export function formatShortDate(iso: string): string {
   const d = new Date(iso)
   const day = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -10,7 +10,7 @@ export function formatShortDate(iso: string): string {
   return `${day} · ${time}`
 }
 
-// { day: "20", month: "DEC" } for the little calendar chip on posters
+// { day: "20", month: "DEC" }
 export function dateChip(iso: string): { day: string; month: string } {
   const d = new Date(iso)
   return { day: String(d.getDate()), month: d.toLocaleDateString('en-IN', { month: 'short' }).toUpperCase() }

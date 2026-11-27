@@ -16,12 +16,10 @@ async def run_periodically(
     logger.info("%s started (every %ss)", name, interval_seconds)
     while True:
         try:
-            # a fresh session per run, so one bad run can't leave a broken session behind
             async with SessionLocal() as db:
                 await job(db)
         except asyncio.CancelledError:
-            raise  # the server is shutting down: stop the loop
+            raise
         except Exception:
-            # log and keep going; one failed run must not kill the job forever
             logger.exception("%s run failed", name)
         await asyncio.sleep(interval_seconds)

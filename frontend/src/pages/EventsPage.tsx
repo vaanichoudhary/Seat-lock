@@ -17,7 +17,7 @@ export function EventsPage() {
   const [error, setError] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
-  const now = useNow(30_000) // "On sale" badges update by themselves
+  const now = useNow(30_000)
 
   useEffect(() => {
     api<EventT[]>('/events?limit=100')
@@ -28,14 +28,13 @@ export function EventsPage() {
   if (error) return <p className="error">{error}</p>
   if (!events) return <SkeletonGrid />
 
-  // work out each event's state once, then filter
   const withState = events
     .map((ev) => {
       const saleOpen = new Date(ev.sale_opens_at).getTime() <= now
       const started = new Date(ev.starts_at).getTime() <= now
       return { ev, saleOpen, started }
     })
-    .filter(({ started }) => !started) // past events don't belong on a "what's on" page
+    .filter(({ started }) => !started)
     .sort((a, b) => new Date(a.ev.starts_at).getTime() - new Date(b.ev.starts_at).getTime())
 
   const featured = withState.find((x) => x.saleOpen) ?? withState[0]
@@ -108,8 +107,20 @@ export function EventsPage() {
 }
 
 function SkeletonGrid() {
+  // free-tier backend can take up to a minute to wake from sleep
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 4000)
+    return () => clearTimeout(t)
+  }, [])
+
   return (
     <>
+      {slow && (
+        <p className="muted" style={{ textAlign: 'center' }}>
+          ☕ Waking up the server (free hosting sleeps when idle). This can take up to a minute…
+        </p>
+      )}
       <div className="hero skeleton" />
       <div className="poster-grid">
         {Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton skeleton-card" />)}

@@ -18,15 +18,14 @@ export function EventPage() {
   const [event, setEvent] = useState<EventT | null>(null)
   const [seats, setSeats] = useState<Seat[]>([])
   const [myHold, setMyHold] = useState<MyHold>({ seat_ids: [], held_until: null })
-  const [pending, setPending] = useState<Booking | null>(null) // my unpaid booking for this event
-  const [selected, setSelected] = useState<Set<number>>(new Set()) // clicked, not held yet
+  const [pending, setPending] = useState<Booking | null>(null)
+  const [selected, setSelected] = useState<Set<number>>(new Set()) // selected, not yet held
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const now = useNow(POLL_MS)
 
-  // read everything that can change: the seat map, my hold, my pending booking
   const load = useCallback(async () => {
     const [seatList, hold, bookings] = await Promise.all([
       api<Seat[]>(`/events/${eventId}/seats`),
@@ -38,7 +37,6 @@ export function EventPage() {
     return { seatList, hold, pendingBooking }
   }, [eventId, user])
 
-  // put freshly loaded data into state (called when the data ARRIVES, not during render)
   const show = useCallback((data: Awaited<ReturnType<typeof load>>) => {
     setSeats(data.seatList)
     setMyHold(data.hold)
@@ -51,7 +49,7 @@ export function EventPage() {
     api<EventT>(`/events/${eventId}`).then(setEvent).catch((e) => setError(e.message))
   }, [eventId])
 
-  // load now, then again every 5 seconds, so other people's holds show up
+  // poll so other users' holds appear
   useEffect(() => {
     load().then(show).catch((e) => setError(e.message))
     const timer = setInterval(refresh, POLL_MS)
@@ -77,7 +75,6 @@ export function EventPage() {
     })
   }
 
-  // run a backend action with a "busy" flag and readable errors
   async function act(action: () => Promise<void>) {
     setBusy(true)
     setMessage('')
@@ -96,7 +93,7 @@ export function EventPage() {
       await api(`/events/${eventId}/hold`, { method: 'POST', body: { seat_ids: [...selected] } })
       setSelected(new Set())
     } catch (e) {
-      // 409: someone was faster. Say which seats, and unselect them.
+      // 409: some seats were taken first; deselect them
       const taken = (e instanceof ApiError && e.status === 409
         && (e.detail as { unavailable_seat_ids?: number[] })?.unavailable_seat_ids) || null
       if (!taken) throw e
@@ -118,7 +115,6 @@ export function EventPage() {
     navigate(`/bookings/${booking.id}`)
   })
 
-  // group seats into rows: { A: [A1, A2...], B: [...] }
   const rows = new Map<string, Seat[]>()
   for (const seat of [...seats].sort((a, b) => a.id - b.id)) {
     const { row } = splitSeatNumber(seat.seat_number)
@@ -128,7 +124,7 @@ export function EventPage() {
   function seatClass(seat: Seat): string {
     if (mine.has(seat.id)) return 'mine'
     if (selected.has(seat.id)) return 'selected'
-    return seat.status // available / held / booked
+    return seat.status
   }
 
   const heldCount = myHold.seat_ids.length
@@ -209,7 +205,6 @@ export function EventPage() {
 
       {message && <p className="error center">{message}</p>}
 
-      {/* sticky bar at the bottom of the screen, like every ticketing app */}
       {canBuy && (selected.size > 0 || heldCount > 0) && (
         <div className="checkout-bar">
           <div className="checkout-bar-inner">

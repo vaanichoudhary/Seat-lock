@@ -8,12 +8,11 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import settings
 from app.core.db import Base
-import app.models  # noqa: F401  (registers every table on Base.metadata)
+import app.models  # noqa: F401  registers models on Base.metadata
 
 config = context.config
 
-# Use the URL from .env, not alembic.ini.
-# "%" must be doubled because alembic treats it as special.
+# use the app's DATABASE_URL; % is escaped for configparser
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 if config.config_file_name is not None:

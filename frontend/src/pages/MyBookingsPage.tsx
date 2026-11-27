@@ -19,7 +19,6 @@ export function MyBookingsPage() {
 
   useEffect(() => {
     api<Booking[]>('/bookings/me').then(setBookings).catch((e) => setError(e.message))
-    // bookings only carry event_id, so load the events once and look them up by id
     api<EventT[]>('/events?limit=100')
       .then((all) => setEvents(new Map(all.map((e) => [e.id, e]))))
       .catch(() => {})

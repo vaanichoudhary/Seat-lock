@@ -1,9 +1,8 @@
 import { useId } from 'react'
 
-// The Seat Lock logo: a cinema seat whose backrest has a keyhole = "your seat, locked".
-// Drawn as SVG (shapes, not a picture file), so it stays sharp at any size.
+// A cinema seat with a keyhole in the backrest.
 export function LogoMark({ size = 34 }: { size?: number }) {
-  const id = useId() // unique gradient id, in case the logo appears twice on a page
+  const id = useId() // unique gradient id per instance
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
       <defs>

@@ -25,7 +25,7 @@ class TokenResponse(BaseModel):
 
 
 class UserOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)  # lets Pydantic read ORM objects
+    model_config = ConfigDict(from_attributes=True)
 
     id: int
     username: str

@@ -1,4 +1,4 @@
-"""The background jobs are plain functions, so tests call them directly (no waiting 30 seconds)."""
+"""Background jobs are plain functions, so tests invoke them directly."""
 import asyncio
 import logging
 from datetime import datetime, timedelta, timezone

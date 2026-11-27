@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // pick the theme before anything is drawn: saved choice, else the computer's setting
+      // set the theme before first paint to avoid a flash
       (function () {
         var saved = null
         try { saved = localStorage.getItem('seatlock.theme') } catch (e) {}

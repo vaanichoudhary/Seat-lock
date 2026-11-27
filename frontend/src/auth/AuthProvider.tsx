@@ -6,12 +6,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(() => getTokens() !== null)
 
-  // on first load: if a token was saved, ask the backend who it belongs to
+  // restore the session from a stored token
   useEffect(() => {
     if (!getTokens()) return
     api<User>('/auth/me')
       .then(setUser)
-      .catch(() => setTokens(null)) // saved token no longer works
+      .catch(() => setTokens(null))
       .finally(() => setLoading(false))
   }, [])
 

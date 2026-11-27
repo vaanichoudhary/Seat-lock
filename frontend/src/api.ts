@@ -1,6 +1,4 @@
-// Everything that talks to the backend lives here, so pages never call fetch() directly.
-
-// ---------- shapes of the data the backend sends (mirror of the Pydantic schemas) ----------
+// ---------- types (mirror the backend's Pydantic schemas) ----------
 export type Role = 'user' | 'organizer' | 'admin'
 export type User = { id: number; username: string; email: string; role: Role }
 export type Tokens = { access_token: string; refresh_token: string }
@@ -33,6 +31,9 @@ export type Booking = {
 export type Payment = { id: number; booking_id: number; amount: string; status: string; gateway_ref: string }
 export type GatewayResult = { payment_status: string; booking_status: BookingStatus }
 
+// '/api' is proxied to FastAPI by the Vite dev server; production builds set VITE_API_URL
+export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) || '/api').replace(/\/+$/, '')
+
 // ---------- errors ----------
 export class ApiError extends Error {
   status: number
@@ -45,11 +46,11 @@ export class ApiError extends Error {
   }
 }
 
-// FastAPI sends errors in a few shapes; turn any of them into one readable sentence
+// normalize FastAPI's error shapes into one message
 function messageFrom(detail: unknown): string {
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) {
-    // 422 validation errors: [{loc: [...], msg: "..."}]
+    // 422 validation errors
     return detail.map((d: { msg?: string }) => d.msg ?? 'Invalid input').join('; ')
   }
   if (detail && typeof detail === 'object' && 'message' in detail) return String(detail.message)
@@ -57,9 +58,7 @@ function messageFrom(detail: unknown): string {
 }
 
 // ---------- tokens ----------
-// Kept in localStorage so you stay logged in after a refresh. Trade-off: any script
-// running on the page could read them (an XSS attack). Real apps often keep the refresh
-// token in an httpOnly cookie instead; localStorage keeps this project simple.
+// Stored in localStorage for simplicity; an httpOnly refresh cookie would be safer against XSS.
 const TOKENS_KEY = 'seatlock.tokens'
 
 export function getTokens(): Tokens | null {
@@ -72,21 +71,20 @@ export function setTokens(tokens: Tokens | null) {
   else localStorage.removeItem(TOKENS_KEY)
 }
 
-// If several requests hit "token expired" at the same moment, they all wait
-// for ONE refresh call instead of each sending their own.
+// concurrent 401s share a single in-flight refresh
 let refreshing: Promise<boolean> | null = null
 
 function refreshTokens(): Promise<boolean> {
   refreshing ??= (async () => {
     const tokens = getTokens()
     if (!tokens) return false
-    const r = await fetch('/api/auth/refresh', {
+    const r = await fetch(`${API_URL}/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: tokens.refresh_token }),
     })
     if (!r.ok) {
-      setTokens(null) // refresh token is dead too: you are logged out
+      setTokens(null)
       return false
     }
     setTokens(await r.json())
@@ -97,7 +95,7 @@ function refreshTokens(): Promise<boolean> {
   return refreshing
 }
 
-// ---------- the one function every page uses ----------
+// ---------- request helper ----------
 type Options = { method?: string; body?: unknown; headers?: Record<string, string> }
 
 export async function api<T>(path: string, options: Options = {}, retried = false): Promise<T> {
@@ -106,13 +104,13 @@ export async function api<T>(path: string, options: Options = {}, retried = fals
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   if (tokens) headers['Authorization'] = `Bearer ${tokens.access_token}`
 
-  const r = await fetch(`/api${path}`, {
+  const r = await fetch(`${API_URL}${path}`, {
     method: options.method ?? 'GET',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
 
-  // access token expired (they only live 15 minutes): get a new one and try once more
+  // expired access token: refresh and retry once
   if (r.status === 401 && tokens && !retried && (await refreshTokens())) {
     return api<T>(path, options, true)
   }

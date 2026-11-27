@@ -8,7 +8,7 @@ from app.models import BookingStatus, PaymentStatus
 
 
 class BookingCreate(BaseModel):
-    event_id: int   # books every seat you are currently holding for this event
+    event_id: int  # books every seat the user currently holds for this event
 
 
 class BookingSeatOut(BaseModel):

@@ -30,13 +30,9 @@ async def hold_seats(
     if now >= event.starts_at:
         raise HTTPException(status.HTTP_409_CONFLICT, "Event has already started")
 
-    # Step 1: lock the requested seats that are free right now.
-    # - a seat is free if it is available, or its hold has run out
-    #   (so expired holds free themselves, even before a cleanup job exists)
-    # - FOR UPDATE locks the rows until we commit, so no one else can take them
-    # - SKIP LOCKED: if another request is holding a row lock this very moment,
-    #   skip that seat instead of waiting (it counts as taken, and we never deadlock)
-    # - ORDER BY id: always lock in the same order
+    # Lock the requested seats that are free (available, or held with an expired hold).
+    # SKIP LOCKED treats seats locked by a concurrent request as taken instead of
+    # waiting on them; ordering by id keeps the lock order consistent.
     free = or_(
         Seat.status == SeatStatus.AVAILABLE,
         and_(Seat.status == SeatStatus.HELD, Seat.held_until < now),
@@ -49,16 +45,15 @@ async def hold_seats(
     )
     locked_ids = list(result.scalars().all())
 
-    # Step 2: all or nothing. If even one seat is missing, hold none of them.
+    # all or nothing
     if len(locked_ids) != len(body.seat_ids):
-        await db.rollback()  # releases the row locks we did get
+        await db.rollback()  # release the locks we did get
         unavailable = sorted(set(body.seat_ids) - set(locked_ids))
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             {"message": "Some seats are not available", "unavailable_seat_ids": unavailable},
         )
 
-    # Step 3: we own the locks, so this update cannot race with anyone
     held_until = now + timedelta(minutes=settings.hold_minutes)
     await db.execute(
         update(Seat)
@@ -76,8 +71,7 @@ async def my_hold(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # the seats I'm holding right now that aren't in a booking yet
-    # (lets the website restore my selection after a page refresh)
+    # active holds not yet attached to a booking; lets the client restore a selection
     in_booking = select(BookingSeat.seat_id).where(BookingSeat.active)
     result = await db.execute(
         select(Seat.id, Seat.held_until)
@@ -103,8 +97,7 @@ async def release_seats(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # give back every seat this user is holding for this event,
-    # except seats already in a booking (cancel the booking to free those)
+    # seats attached to a booking are released by cancelling the booking instead
     in_booking = select(BookingSeat.seat_id).where(BookingSeat.active)
     result = await db.execute(
         update(Seat)

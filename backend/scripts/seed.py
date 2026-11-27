@@ -1,10 +1,10 @@
-"""Fill the local database with 10 demo events (with photos and seats).
+"""Seed demo events and seats. Keeps user accounts; resets everything else.
 
-Run from backend/:   python -m scripts.seed
-
-It KEEPS user accounts, and resets everything else (events, seats, bookings, payments).
+Usage (from backend/):  python -m scripts.seed [--production]
 """
 import asyncio
+import os
+import sys
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -14,12 +14,10 @@ from app.core.db import SessionLocal, engine
 from app.core.security import hash_password
 from app.models.model import Event, Seat, SeatStatus, User, UserRole
 
-# everything except "users", so your accounts survive a re-seed
 TABLES = "outbox, idempotency_keys, payments, booking_seats, bookings, seats, events"
 
 
 def photo(unsplash_id: str) -> str:
-    # free photos from Unsplash, resized by their CDN to 900px wide
     return f"https://images.unsplash.com/photo-{unsplash_id}?w=900&q=80&auto=format&fit=crop"
 
 
@@ -49,27 +47,27 @@ EVENTS = [
 
 
 async def main() -> None:
-    # Safety: refuse to run against a non-local database.
-    if engine.url.host not in ("localhost", "127.0.0.1"):
-        raise SystemExit(f"Refusing to seed non-local database: {engine.url.host}")
+    local = engine.url.host in ("localhost", "127.0.0.1")
+    if not local and "--production" not in sys.argv:
+        raise SystemExit(f"Refusing to seed non-local database {engine.url.host} (add --production)")
+    password = os.environ.get("SEED_ORGANIZER_PASSWORD", "organizer123")
+    if not local and password == "organizer123":
+        raise SystemExit("Set SEED_ORGANIZER_PASSWORD: the default password is public on GitHub")
 
     async with SessionLocal() as session:
-        # 1. wipe events and everything that hangs off them (users are kept)
         await session.execute(text(f"TRUNCATE TABLE {TABLES} RESTART IDENTITY CASCADE"))
 
-        # 2. organizer: reuse it if it already exists
         organizer = await session.scalar(select(User).where(User.email == "organizer@example.com"))
         if organizer is None:
             organizer = User(
                 username="organizer1",
                 email="organizer@example.com",
-                password_hash=hash_password("organizer123"),
+                password_hash=hash_password(password),
                 role=UserRole.ORGANIZER,
             )
             session.add(organizer)
-            await session.flush()  # sends the INSERT so organizer.id is filled in
+            await session.flush()
 
-        # 3. events + seats (A1..A20, B1..B20, ...)
         now = datetime.now(timezone.utc)
         this_hour = now.replace(minute=0, second=0, microsecond=0)
         total_seats = 0
@@ -79,7 +77,7 @@ async def main() -> None:
                 name=name,
                 description=desc,
                 photo_url=photo(photo_id),
-                # 13:30 UTC = 7:00 pm in India, so every show starts at a sensible time
+                # 13:30 UTC = 7:00 PM IST
                 starts_at=(now + timedelta(days=days)).replace(hour=13, minute=30, second=0, microsecond=0),
                 sale_opens_at=this_hour + timedelta(hours=sale_hours),
                 ticket_price=Decimal(price),
@@ -96,7 +94,7 @@ async def main() -> None:
         await session.commit()
         print(f"Seeded {len(EVENTS)} events with {total_seats} seats (organizer id={organizer.id})")
 
-    await engine.dispose()  # close the pool so the script exits cleanly
+    await engine.dispose()
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ from app.core.db import SessionLocal
 from app.models import Booking, BookingSeat, OutboxEvent, Payment, Seat, SeatStatus
 
 
-# ---------- small helpers so each test reads like a story ----------
+# ---------- helpers ----------
 async def hold(client, user, event_id, seat_ids):
     r = await client.post(f"/events/{event_id}/hold", json={"seat_ids": seat_ids}, headers=user.headers)
     assert r.status_code == 200, r.text
@@ -214,7 +214,7 @@ async def test_late_payment_on_expired_booking_asks_for_refund(client, make_user
     assert (await fetch(Seat, event.seat_ids[0])).held_by_user_id == dave.id   # Dave keeps his seat
 
 
-# ---------- dev-only mock gateway (what the website uses instead of the webhook) ----------
+# ---------- mock gateway ----------
 async def mock_complete(client, user, gateway_ref, result):
     return await client.post(f"/payments/mock/{gateway_ref}/complete", json={"status": result}, headers=user.headers)
 

@@ -6,7 +6,7 @@ export function LoginPage() {
   const { user, login, register } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const next = params.get('next') || '/' // where to go after logging in
+  const next = params.get('next') || '/'
 
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [username, setUsername] = useState('')
@@ -18,7 +18,7 @@ export function LoginPage() {
   if (user) return <Navigate to={next} replace />
 
   async function submit(e: FormEvent) {
-    e.preventDefault() // stop the browser from reloading the page
+    e.preventDefault()
     setError('')
     setBusy(true)
     try {

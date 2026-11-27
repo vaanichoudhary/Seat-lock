@@ -12,7 +12,6 @@ from app.schemas.events import BulkSeatsRequest, EventCreate, EventOut, EventUpd
 
 router = APIRouter(prefix="/events", tags=["events"])
 
-# only these roles may create or change events
 organizer_only = require_role(UserRole.ORGANIZER, UserRole.ADMIN)
 
 
@@ -24,7 +23,6 @@ async def _get_event_or_404(db: AsyncSession, event_id: int) -> Event:
 
 
 def _check_owner(event: Event, user: User) -> None:
-    # admins can edit any event, organizers only their own
     if user.role != UserRole.ADMIN and event.organizer_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your event")
 
@@ -58,8 +56,7 @@ async def update_event(
 
     changes = body.model_dump(exclude_unset=True)
 
-    # the schema can only compare the two dates when both are sent,
-    # so compare again using the stored value for whichever one is missing
+    # partial updates: validate against the stored value of the missing field
     starts_at = changes.get("starts_at", event.starts_at)
     sale_opens_at = changes.get("sale_opens_at", event.sale_opens_at)
     if sale_opens_at >= starts_at:
@@ -88,7 +85,7 @@ async def create_seats(
     event = await _get_event_or_404(db, event_id)
     _check_owner(event, user)
 
-    # rows=2, seats_per_row=3  ->  A1 A2 A3 B1 B2 B3
+    # rows=2, seats_per_row=3 -> A1 A2 A3 B1 B2 B3
     row_letters = string.ascii_uppercase[: body.rows]
     seats = [
         Seat(event_id=event.id, seat_number=f"{row}{n}")
@@ -98,7 +95,7 @@ async def create_seats(
     db.add_all(seats)
     try:
         await db.commit()
-    except IntegrityError:  # uq_seat_per_event: some of these seats already exist
+    except IntegrityError:  # uq_seat_per_event
         await db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Seats already exist for this event")
     return seats

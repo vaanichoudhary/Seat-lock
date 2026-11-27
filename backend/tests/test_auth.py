@@ -60,3 +60,33 @@ async def test_refresh_gives_new_tokens_but_needs_a_refresh_token(client, make_u
     # an ACCESS token must not work as a refresh token
     bad = await client.post("/auth/refresh", json={"refresh_token": tokens["access_token"]})
     assert bad.status_code == 401
+
+
+async def test_register_queues_a_welcome_email(client, caplog):
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.models import OutboxEvent
+    from app.workers.outbox import process_outbox_once
+
+    r = await register(client)
+    async with SessionLocal() as db:
+        ev = (await db.execute(select(OutboxEvent))).scalar_one()
+    assert ev.event_type == "user.registered" and ev.payload == {"user_id": r.json()["id"]}
+
+    caplog.set_level("INFO")
+    async with SessionLocal() as db:
+        assert await process_outbox_once(db) == 1
+    assert "subject='Welcome to Seat Lock'" in caplog.text
+
+
+async def test_duplicate_register_queues_no_email(client):
+    from sqlalchemy import func, select
+
+    from app.core.db import SessionLocal
+    from app.models import OutboxEvent
+
+    await register(client)
+    await register(client)   # 409
+    async with SessionLocal() as db:
+        assert (await db.execute(select(func.count()).select_from(OutboxEvent))).scalar() == 1

@@ -7,7 +7,7 @@ from app.core.db import get_db
 from app.core.security import decode_token
 from app.models import User, UserRole
 
-bearer_scheme = HTTPBearer()   # also adds the "Authorize" button to /docs
+bearer_scheme = HTTPBearer()
 
 
 async def get_current_user(

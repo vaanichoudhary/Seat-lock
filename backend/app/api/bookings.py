@@ -15,7 +15,7 @@ router = APIRouter(prefix="/bookings", tags=["bookings"])
 
 
 async def _with_seats(db: AsyncSession, bookings: list[Booking]) -> list[BookingOut]:
-    """Attach seat numbers to bookings using ONE query, not one per booking."""
+    """Attach seats to bookings with a single query (avoids N+1)."""
     rows = await db.execute(
         select(BookingSeat.booking_id, BookingSeat.seat_id, Seat.seat_number, BookingSeat.price)
         .join(Seat, Seat.id == BookingSeat.seat_id)
@@ -39,8 +39,7 @@ async def get_own_booking(db: AsyncSession, booking_id: int, user: User, lock: b
     if lock:
         query = query.with_for_update()
     booking = (await db.execute(query)).scalar_one_or_none()
-    # someone else's booking gets the same 404 as a missing one,
-    # so you can't discover which booking ids exist
+    # same 404 for missing and foreign bookings, so ids can't be probed
     if booking is None or booking.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
     return booking
@@ -57,8 +56,6 @@ async def create_booking(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
 
     now = datetime.now(timezone.utc)
-    # every seat this user holds for the event, whose hold hasn't run out.
-    # FOR UPDATE: nobody can change these rows until we commit
     result = await db.execute(
         select(Seat)
         .where(
@@ -76,8 +73,7 @@ async def create_booking(
 
     await expire_stale_bookings(db, [s.id for s in seats], now)
 
-    # the booking lives exactly as long as the shortest hold, and all the
-    # holds are lined up to end together with it
+    # the booking expires with the shortest hold; align all holds to it
     expires_at = min(s.held_until for s in seats)
     for seat in seats:
         seat.held_until = expires_at
@@ -90,7 +86,7 @@ async def create_booking(
         expires_at=expires_at,
     )
     db.add(booking)
-    await db.flush()  # sends the INSERT now, so booking.id exists for the rows below
+    await db.flush()
     db.add_all(BookingSeat(booking_id=booking.id, seat_id=s.id, price=event.ticket_price) for s in seats)
 
     try:
@@ -99,7 +95,7 @@ async def create_booking(
         await db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "These seats are already in a pending booking")
 
-    await db.refresh(booking)  # load created_at, which the database filled in
+    await db.refresh(booking)  # load server-generated created_at
     return (await _with_seats(db, [booking]))[0]
 
 

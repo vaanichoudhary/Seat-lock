@@ -40,7 +40,6 @@ export function Layout() {
       </header>
 
       <main className="page">
-        {/* the current page (whatever the URL matches) is drawn here */}
         <Outlet />
       </main>
 

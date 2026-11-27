@@ -1,8 +1,4 @@
-"""Booking state changes shared by the bookings and payments routes.
-
-None of these commit; the caller commits, so each route's changes
-are saved together or not at all.
-"""
+"""Booking state transitions shared by routes and workers. Callers own the commit."""
 from datetime import datetime
 
 from sqlalchemy import select, update
@@ -17,8 +13,7 @@ async def release_booking(db: AsyncSession, booking: Booking, new_status: Bookin
     seat_ids = select(BookingSeat.seat_id).where(
         BookingSeat.booking_id == booking.id, BookingSeat.active
     )
-    # only free seats this user still holds; if the hold ran out and
-    # someone else grabbed the seat, it is theirs now, so leave it alone
+    # only free seats still held by this user; an expired seat may already belong to someone else
     await db.execute(
         update(Seat)
         .where(
@@ -39,7 +34,7 @@ async def confirm_booking(db: AsyncSession, booking: Booking) -> None:
     seat_ids = select(BookingSeat.seat_id).where(
         BookingSeat.booking_id == booking.id, BookingSeat.active
     )
-    # booking_seats stay active: that keeps the seat tied to this booking for good
+    # booking_seats stay active so the seat remains tied to this booking
     await db.execute(
         update(Seat)
         .where(Seat.id.in_(seat_ids))
@@ -48,11 +43,9 @@ async def confirm_booking(db: AsyncSession, booking: Booking) -> None:
 
 
 async def expire_stale_bookings(db: AsyncSession, seat_ids: list[int], now: datetime) -> None:
-    """Mark old pending bookings on these seats as expired, so the seats can be booked again.
+    """Expire stale pending bookings on these seats so they can be linked to a new booking.
 
-    There is no cleanup job yet, so a pending booking past its expiry still
-    "owns" its seats in booking_seats. Call this before linking the seats to
-    a new booking. It doesn't touch the seats themselves; the caller holds them.
+    The cleanup worker may not have run yet; the caller already holds the seat locks.
     """
     stale_ids = (
         select(Booking.id)

@@ -16,23 +16,23 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed: str) -> bool:
     try:
-        return _ph.verify(hashed, password)   # note: argon2 takes (hash, password)
+        return _ph.verify(hashed, password)
     except (VerifyMismatchError, InvalidHashError):
         return False
 
 
-# Used when the email doesn't exist, so login takes the same time either way
+# verified against when the email doesn't exist, to keep login timing constant
 DUMMY_HASH = hash_password("not-a-real-password")
 
 
 def _create_token(user_id: int, token_type: str, lifetime: timedelta) -> str:
     now = datetime.now(timezone.utc)
     payload = {
-        "sub": str(user_id),          # who
-        "type": token_type,           # "access" or "refresh"
+        "sub": str(user_id),
+        "type": token_type,
         "iat": now,
         "exp": now + lifetime,
-        "jti": uuid.uuid4().hex,      # unique id, useful for revocation later
+        "jti": uuid.uuid4().hex,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 

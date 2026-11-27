@@ -1,7 +1,3 @@
-/* =====================================================================
-   seatlock: dark, poster-first design (like modern ticketing apps).
-   All colours live here as variables, so the whole look changes in one place.
-   ===================================================================== */
 :root {
   --bg: #0a0a0f;
   --bg-2: #111118;
@@ -27,7 +23,6 @@
   --radius: 18px;
   --shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
 
-  /* see-through colours that differ per theme */
   --glass: rgba(10, 10, 15, 0.72);
   --glass-strong: rgba(22, 22, 31, 0.92);
   --banner-fade: rgba(10, 10, 15, 0.85);
@@ -47,7 +42,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* light mode: same names, different values. <html data-theme="light"> switches it on */
+/* light theme */
 :root[data-theme='light'] {
   --bg: #f6f6fa;
   --bg-2: #ffffff;

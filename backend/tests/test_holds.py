@@ -34,7 +34,7 @@ async def test_taken_seat_gives_409_and_holds_nothing(client, make_user, make_ev
 
 
 async def test_race_twenty_users_one_seat_exactly_one_wins(client, make_user, make_event):
-    # race bugs depend on timing, so one round can pass by luck: try 10 seats, 20 users each
+    # repeat the race several times; timing bugs don't show up every run
     event = await make_event(seats=10)
     users = [await make_user() for _ in range(20)]
 

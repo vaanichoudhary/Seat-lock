@@ -5,8 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Poster } from '../components/Poster'
 import { formatMoney, formatShortDate } from '../format'
 
-// <input type="datetime-local"> gives "2026-12-20T19:00" in YOUR local time, with no timezone.
-// The backend wants a timezone (AwareDatetime), so convert to a full ISO string.
+// datetime-local values have no timezone; the API requires an aware datetime
 const toIso = (local: string) => new Date(local).toISOString()
 
 export function OrganizerPage() {
@@ -34,7 +33,6 @@ export function OrganizerPage() {
     setError('')
     setMessage('')
     try {
-      // two calls: create the event, then its seat layout
       const event = await api<EventT>('/events', {
         method: 'POST',
         body: {
@@ -63,7 +61,6 @@ export function OrganizerPage() {
       <h1 className="page-title">Host an event</h1>
       <div className="two-col">
         <form onSubmit={submit} className="card stack">
-          {/* live preview: what the card will look like on the home page */}
           <Poster event={{ id: events.length + 1, organizer_id: 0, name: form.name || 'Your event name',
                            description: null, photo_url: null, starts_at: '', sale_opens_at: '', ticket_price: '' }} />
           <label>Name<input value={form.name} onChange={set('name')} maxLength={100} required /></label>
