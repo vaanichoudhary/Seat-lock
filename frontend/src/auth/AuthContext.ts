@@ -7,6 +7,7 @@ export type AuthState = {
   login: (email: string, password: string) => Promise<void>
   register: (username: string, email: string, password: string) => Promise<void>
   logout: () => void
+  refreshUser: () => Promise<void> // re-read the role after it changes on the server
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

@@ -127,3 +127,76 @@ def welcome_email(*, to: str, username: str, events_url: str) -> Email:
 </table>
 </body></html>"""
     return Email(to=to, subject="Welcome to Seat Lock", text=text, html=html)
+
+
+def _simple_email_html(*, heading: str, body_html: str, button_text: str, button_url: str, footer: str) -> str:
+    return f"""\
+<!doctype html>
+<html><body style="margin:0;padding:0;background:#f4f4f8;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f8;padding:32px 12px">
+<tr><td align="center">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+         style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e7eb">
+    <tr><td style="background:{BRAND};padding:20px 28px;color:#ffffff;font-size:20px;font-weight:bold">
+      &#127903; Seat<span style="color:#fbcfe8">Lock</span>
+    </td></tr>
+    <tr><td style="padding:28px">
+      <h1 style="margin:0 0 8px;font-size:24px;color:#111827">{heading}</h1>
+      {body_html}
+      <p style="margin:28px 0 8px;text-align:center">
+        <a href="{escape(button_url)}" style="display:inline-block;background:{BRAND};color:#ffffff;
+           text-decoration:none;font-weight:bold;padding:12px 28px;border-radius:10px">{button_text}</a>
+      </p>
+    </td></tr>
+  </table>
+  <p style="color:#9ca3af;font-size:12px;margin-top:16px">{footer}</p>
+</td></tr>
+</table>
+</body></html>"""
+
+
+def organizer_approved_email(*, to: str, username: str, organization_name: str, host_url: str) -> Email:
+    text = (
+        f"Hi {username},\n\n"
+        f"Good news: your organizer application for {organization_name} is approved.\n"
+        f"You can now create events and sell tickets on Seat Lock.\n\n"
+        f"Create your first event: {host_url}\n\n"
+        f"- Seat Lock"
+    )
+    html = _simple_email_html(
+        heading=f"You're approved, {escape(username)}!",
+        body_html=(
+            f'<p style="margin:0 0 20px;color:#6b7280;line-height:1.5">'
+            f"Your organizer application for <b>{escape(organization_name)}</b> is approved. "
+            f"You can now create events and sell tickets on Seat Lock.</p>"
+        ),
+        button_text="Create your first event",
+        button_url=host_url,
+        footer="Seat Lock · you got this because you applied to host events.",
+    )
+    return Email(to=to, subject="You can now host events on Seat Lock", text=text, html=html)
+
+
+def organizer_rejected_email(*, to: str, username: str, organization_name: str, reason: str, apply_url: str) -> Email:
+    text = (
+        f"Hi {username},\n\n"
+        f"We couldn't approve your organizer application for {organization_name} this time.\n\n"
+        f"Reason: {reason}\n\n"
+        f"You can fix this and apply again: {apply_url}\n\n"
+        f"- Seat Lock"
+    )
+    html = _simple_email_html(
+        heading="About your organizer application",
+        body_html=(
+            f'<p style="margin:0 0 16px;color:#6b7280;line-height:1.5">'
+            f"Hi {escape(username)}, we couldn't approve your application for "
+            f"<b>{escape(organization_name)}</b> this time.</p>"
+            f'<p style="margin:0 0 20px;padding:12px 16px;background:#fef2f2;border-radius:10px;color:#991b1b">'
+            f"<b>Reason:</b> {escape(reason)}</p>"
+            f'<p style="margin:0;color:#6b7280;line-height:1.5">You can update your details and apply again.</p>'
+        ),
+        button_text="Apply again",
+        button_url=apply_url,
+        footer="Seat Lock · you got this because you applied to host events.",
+    )
+    return Email(to=to, subject="Update on your Seat Lock organizer application", text=text, html=html)

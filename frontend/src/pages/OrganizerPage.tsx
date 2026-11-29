@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, type EventT } from '../api'
 import { useAuth } from '../auth/AuthContext'
+import { BecomeOrganizer } from '../components/BecomeOrganizer'
 import { Poster } from '../components/Poster'
 import { formatMoney, formatShortDate } from '../format'
 
@@ -9,6 +10,11 @@ import { formatMoney, formatShortDate } from '../format'
 const toIso = (local: string) => new Date(local).toISOString()
 
 export function OrganizerPage() {
+  const { user } = useAuth()
+  return user?.role === 'user' ? <BecomeOrganizer /> : <HostDashboard />
+}
+
+function HostDashboard() {
   const { user } = useAuth()
   const [events, setEvents] = useState<EventT[]>([])
   const [form, setForm] = useState({

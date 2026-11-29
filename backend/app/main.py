@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.db import get_db
 from app.core.redis_client import redis_client
 from sqlalchemy import text
-from app.api import auth, bookings, events, holds, payments
+from app.api import auth, bookings, events, holds, organizer_applications, payments
 from app.api.deps import require_role
 from app.models import User, UserRole
 from app.workers.cleanup import run_cleanup_once
@@ -48,6 +48,7 @@ app.include_router(events.router)
 app.include_router(holds.router)
 app.include_router(bookings.router)
 app.include_router(payments.router)
+app.include_router(organizer_applications.router)
 
 @app.get("/")
 async def root():

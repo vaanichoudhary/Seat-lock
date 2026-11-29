@@ -12,6 +12,7 @@ A ticket-booking app built to stay correct when many people try to grab the same
 - Emails (welcome + booking confirmation) go through a **transactional outbox**, so a confirmed booking always gets its email, with retries
 - Background workers release expired holds and bookings
 - Organizers create events and generate seat grids; JWT auth with access + refresh tokens and roles
+- Anyone can apply to become an organizer; an admin reviews the details and approves or rejects, and the applicant is emailed either way
 
 **Stack:** FastAPI · SQLAlchemy 2 (async) · PostgreSQL · Alembic · React + TypeScript + Vite · Brevo (email) · Docker · pytest
 
@@ -49,6 +50,12 @@ npm install       # first time only
 npm run dev
 ```
 Website: http://localhost:5173 · organizer login: `organizer@example.com` / `organizer123`
+
+To review organizer applications, sign up on the site, then make that account an admin:
+```powershell
+python -m scripts.make_admin you@example.com
+```
+Log out and back in, and an **Admin** tab appears.
 
 **4. Run the tests**
 ```powershell
@@ -121,6 +128,11 @@ python -m scripts.seed --production
 ```
 Then **close that window**, so the Neon URL doesn't stay set while you run local commands like `pytest`.
 Organizer login on the live site: `organizer@example.com` / the password you just chose.
+
+To review organizer applications on the live site, sign up there with your own email, then in that same window:
+```powershell
+python -m scripts.make_admin you@example.com --production
+```
 
 ### 5. Frontend: Vercel
 1. Sign up at https://vercel.com with GitHub. **Add New → Project** → import your repo.

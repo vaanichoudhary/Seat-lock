@@ -10,9 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import Booking, BookingSeat, Event, OutboxEvent, Seat, User
+from app.models import Booking, BookingSeat, Event, OrganizerApplication, OutboxEvent, Seat, User
 from app.services.email import send_email
-from app.services.email_templates import booking_confirmed_email, welcome_email
+from app.services.email_templates import (
+    booking_confirmed_email, organizer_approved_email, organizer_rejected_email, welcome_email,
+)
 
 logger = logging.getLogger("seatlock.outbox")
 
@@ -49,6 +51,25 @@ async def _send_welcome(db: AsyncSession, event: OutboxEvent) -> None:
     logger.info("EMAIL to %s: welcome", user.email)
 
 
+async def _send_organizer_decision(db: AsyncSession, event: OutboxEvent) -> None:
+    application = await db.get(OrganizerApplication, event.payload["application_id"])
+    user = await db.get(User, application.user_id)
+    host_url = f"{settings.frontend_url}/organizer"
+
+    if event.event_type == "organizer.approved":
+        email = organizer_approved_email(
+            to=user.email, username=user.username,
+            organization_name=application.organization_name, host_url=host_url,
+        )
+    else:
+        email = organizer_rejected_email(
+            to=user.email, username=user.username, organization_name=application.organization_name,
+            reason=application.review_note or "", apply_url=host_url,
+        )
+    await send_email(email)
+    logger.info("EMAIL to %s: %s", user.email, event.event_type)
+
+
 async def _send_refund_required(db: AsyncSession, event: OutboxEvent) -> None:
     # placeholder for the payment gateway's refund API
     logger.info("REFUND %s for payment #%s (booking #%s arrived too late)",
@@ -59,6 +80,8 @@ HANDLERS = {
     "booking.confirmed": _send_booking_confirmed,
     "user.registered": _send_welcome,
     "payment.refund_required": _send_refund_required,
+    "organizer.approved": _send_organizer_decision,
+    "organizer.rejected": _send_organizer_decision,
 }
 
 

@@ -31,6 +31,26 @@ export type Booking = {
 export type Payment = { id: number; booking_id: number; amount: string; status: string; gateway_ref: string }
 export type GatewayResult = { payment_status: string; booking_status: BookingStatus }
 
+export type ApplicationStatus = 'pending' | 'approved' | 'rejected'
+export type ApplicationInput = {
+  full_name: string
+  phone: string
+  organization_name: string
+  city: string
+  website: string
+  about: string
+}
+export type OrganizerApplication = Omit<ApplicationInput, 'website'> & {
+  id: number
+  user_id: number
+  website: string | null
+  status: ApplicationStatus
+  review_note: string | null
+  reviewed_at: string | null
+  created_at: string
+}
+export type AdminApplication = OrganizerApplication & { username: string; email: string }
+
 // '/api' is proxied to FastAPI by the Vite dev server; production builds set VITE_API_URL
 export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) || '/api').replace(/\/+$/, '')
 

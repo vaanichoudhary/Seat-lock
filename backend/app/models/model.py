@@ -39,6 +39,12 @@ class PaymentStatus(str, enum.Enum):
     FAILED = "failed"
 
 
+class ApplicationStatus(str, enum.Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 def enum_col(e: type[enum.Enum]):
     return Enum(e, native_enum=False, length=20, values_callable=lambda x: [i.value for i in x])
 
@@ -71,6 +77,35 @@ class User(TimestampMixin, Base):
     role: Mapped[UserRole] = mapped_column(
         enum_col(UserRole), default=UserRole.USER, server_default="user"
     )
+
+
+class OrganizerApplication(TimestampMixin, Base):
+    __tablename__ = "organizer_applications"
+    __table_args__ = (
+        check_in("status", ApplicationStatus, "ck_organizer_applications_status"),
+        # one open application per user; rejected applicants may apply again
+        Index(
+            "uq_one_pending_application_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    full_name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str] = mapped_column(String(20))
+    organization_name: Mapped[str] = mapped_column(String(100))
+    city: Mapped[str] = mapped_column(String(100))
+    website: Mapped[str | None] = mapped_column(String(255))
+    about: Mapped[str] = mapped_column(String(1000))
+    status: Mapped[ApplicationStatus] = mapped_column(
+        enum_col(ApplicationStatus), default=ApplicationStatus.PENDING, server_default="pending"
+    )
+    review_note: Mapped[str | None] = mapped_column(String(500))
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Event(TimestampMixin, Base):
