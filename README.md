@@ -24,12 +24,22 @@ Payments use a built-in **mock gateway** (the "Pay" page lets you choose success
 
 You need Docker Desktop, Python 3.12 and Node 20+.
 
-**1. Start Postgres, Redis and Mailpit** (from the project root)
+**1. Start Postgres, Redis and Mailpit** (from the project root, with Docker Desktop running)
 ```powershell
 copy .env.example .env      # first time only, then edit the passwords
 docker compose up -d
 ```
 Mailpit catches every email the app sends. Read them at http://localhost:8025.
+
+Keep `DATABASE_URL` in `.env` pointing at `localhost:5435`. The Neon URL belongs only in Render's settings (see Deploy).
+
+**Optional: send real emails locally.** Only signing up (welcome email) and booking (confirmation) send email; logging in doesn't. To deliver them to a real inbox instead of Mailpit, set these in `.env` and restart the backend:
+```
+EMAIL_BACKEND=brevo
+BREVO_API_KEY=xkeysib-...
+EMAIL_FROM=Seat Lock <the-email-you-verified-in-brevo>
+```
+Use real addresses when testing this way, because bounces from made-up ones count against your Brevo account. With Gmail you can make many test accounts from one inbox: `you+test1@gmail.com`, `you+test2@gmail.com`, ….
 
 **2. Start the backend** (new terminal)
 ```powershell
@@ -82,7 +92,7 @@ Redis isn't needed in production.
 Commit everything and push. Render and Vercel deploy from your GitHub repo. Never commit `.env`; it's already in `.gitignore`.
 
 ### 1. Database: Neon
-1. Sign up at https://neon.tech and create a project (pick the region closest to you, e.g. Singapore / AWS ap-southeast-1).
+1. Sign up at https://neon.tech and create a project. Pick a region that Render also offers (e.g. AWS US East 2 (Ohio) or Singapore), because the backend should run next to its database.
 2. On the dashboard click **Connect**, turn **Connection pooling OFF**, and copy the connection string.
    It looks like `postgresql://user:pass@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`.
    Paste it as-is; the app converts it for asyncpg itself.
@@ -91,10 +101,15 @@ Commit everything and push. Render and Vercel deploy from your GitHub repo. Neve
 1. Sign up at https://www.brevo.com.
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: use your own email address and click the verification link Brevo sends you.
 3. **SMTP & API → API Keys → Generate a new API key**. Copy it (it's shown only once).
+   The key the app needs starts with `xkeysib-`. If Brevo gives you a long string starting with `eyJ`, that is the key wrapped in base64. Unwrap it with:
+   ```powershell
+   python -c "import base64,json;print(json.loads(base64.b64decode(input('key: ')))['api_key'])"
+   ```
 
 ### 3. Backend: Render
 1. Sign up at https://render.com with GitHub. **New → Web Service** → pick your repo.
 2. Settings:
+   - **Region:** the same one as your Neon database (e.g. Ohio for Neon's US East 2)
    - **Root Directory:** `backend`
    - **Language:** Docker (it finds `backend/Dockerfile`)
    - **Instance type:** Free
@@ -127,6 +142,8 @@ $env:SEED_ORGANIZER_PASSWORD = "<a password only you know>"
 python -m scripts.seed --production
 ```
 Then **close that window**, so the Neon URL doesn't stay set while you run local commands like `pytest`.
+
+If this fails with `socket.gaierror: [Errno 11001] getaddrinfo failed`, your internet provider's DNS can't resolve the Neon host (some providers, e.g. Jio, refuse these lookups). Set your network adapter's DNS to `8.8.8.8` / `1.1.1.1` (Windows Settings → Network & internet → your connection → DNS server assignment → Manual) and try again. Check with `nslookup <your-neon-host>`.
 Organizer login on the live site: `organizer@example.com` / the password you just chose.
 
 To review organizer applications on the live site, sign up there with your own email, then in that same window:
