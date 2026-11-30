@@ -1,7 +1,7 @@
 import string
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +39,37 @@ async def create_event(
     return event
 
 
+@router.get("", response_model=list[EventOut])
+async def list_events(
+    q: str | None = Query(default=None, max_length=100, description="Search name, description, venue or city"),
+    city: str | None = Query(default=None, max_length=60),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Event)
+    if q and q.strip():
+        # ILIKE = case-insensitive LIKE; %word% matches the word anywhere in the text.
+        # The user's text is sent as a bound parameter, never glued into the SQL (no SQL injection).
+        pattern = f"%{q.strip()}%"
+        query = query.where(or_(
+            Event.name.ilike(pattern), Event.description.ilike(pattern),
+            Event.venue.ilike(pattern), Event.city.ilike(pattern),
+        ))
+    if city:
+        query = query.where(func.lower(Event.city) == city.strip().lower())
+    result = await db.execute(query.order_by(Event.id).limit(limit).offset(offset))
+    return result.scalars().all()
+
+
+# must be declared BEFORE "/{event_id}", or "cities" would be read as an event id
+@router.get("/cities", response_model=list[str])
+async def list_cities(db: AsyncSession = Depends(get_db)):
+    """Cities that have at least one event, for the location picker."""
+    result = await db.execute(select(Event.city).where(Event.city.is_not(None)).distinct().order_by(Event.city))
+    return result.scalars().all()
+
+
 @router.get("/{event_id}", response_model=EventOut)
 async def get_event(event_id: int, db: AsyncSession = Depends(get_db)):
     return await _get_event_or_404(db, event_id)
@@ -60,7 +91,7 @@ async def update_event(
     starts_at = changes.get("starts_at", event.starts_at)
     sale_opens_at = changes.get("sale_opens_at", event.sale_opens_at)
     if sale_opens_at >= starts_at:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "sale_opens_at must be before starts_at")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Ticket sales must open before the event starts.")
 
     for field, value in changes.items():
         setattr(event, field, value)
@@ -97,14 +128,5 @@ async def create_seats(
         await db.commit()
     except IntegrityError:  # uq_seat_per_event
         await db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "Seats already exist for this event")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Seating has already been set up for this event.")
     return seats
-
-@router.get("", response_model=list[EventOut])
-async def list_events(
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    db: AsyncSession = Depends(get_db),
-):
-    result = await db.execute(select(Event).order_by(Event.id).limit(limit).offset(offset))
-    return result.scalars().all()

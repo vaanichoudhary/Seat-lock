@@ -1,38 +1,35 @@
 import { useId } from 'react'
 
-// A cinema seat with a keyhole in the backrest.
-export function LogoMark({ size = 34 }: { size?: number }) {
-  const id = useId() // unique gradient id per instance
+// The mark: a cinema seat whose backrest has a keyhole cut into it = "your seat, locked".
+export function LogoMark({ size = 36 }: { size?: number }) {
+  const id = useId() // unique gradient id per instance (the logo appears in header and footer)
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="logo-mark">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#a855f7" />
+          <stop offset="0" stopColor="#8b5cf6" />
           <stop offset="1" stopColor="#ec4899" />
         </linearGradient>
       </defs>
-      <rect width="48" height="48" rx="13" fill={`url(#${id})`} />
+      <rect width="48" height="48" rx="14" fill={`url(#${id})`} />
       {/* backrest */}
-      <rect x="13" y="9" width="22" height="20" rx="6" fill="#fff" />
+      <rect x="14" y="9" width="20" height="20" rx="7" fill="#fff" />
       {/* keyhole */}
-      <circle cx="24" cy="17" r="3.2" fill={`url(#${id})`} />
-      <path d="M22.4 18.5h3.2l1 5.5h-5.2z" fill={`url(#${id})`} />
-      {/* armrests + cushion */}
-      <rect x="9" y="22" width="5" height="12" rx="2.5" fill="#fff" />
-      <rect x="34" y="22" width="5" height="12" rx="2.5" fill="#fff" />
-      <rect x="12" y="29" width="24" height="6" rx="3" fill="#fff" />
-      {/* legs */}
-      <rect x="15" y="35" width="3.5" height="5" rx="1.5" fill="#fff" />
-      <rect x="29.5" y="35" width="3.5" height="5" rx="1.5" fill="#fff" />
+      <circle cx="24" cy="17" r="3.1" fill={`url(#${id})`} />
+      <path d="M22.5 19h3l.9 5.2h-4.8z" fill={`url(#${id})`} />
+      {/* seat + legs */}
+      <rect x="10" y="27" width="28" height="7" rx="3.5" fill="#fff" />
+      <rect x="14" y="33" width="4" height="6" rx="2" fill="#fff" />
+      <rect x="30" y="33" width="4" height="6" rx="2" fill="#fff" />
     </svg>
   )
 }
 
-export function Logo() {
+export function Logo({ size }: { size?: number }) {
   return (
     <span className="logo">
-      <LogoMark />
-      <span className="logo-word">Seat<b>Lock</b></span>
+      <LogoMark size={size} />
+      <span className="logo-word">seat<span>lock</span></span>
     </span>
   )
 }

@@ -1,87 +1,140 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { useLocation } from '../location/LocationContext'
 import { useTheme } from '../useTheme'
+import { useWishlist } from '../wishlist/WishlistContext'
+import { CalendarIcon, HeartIcon, LogoutIcon, MoonIcon, SparkleIcon, SunIcon, TicketIcon } from './Icons'
+import { LocationPicker } from './LocationPicker'
 import { Logo } from './Logo'
+import { SearchBar } from './SearchBar'
 
 export function Layout() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const { theme, toggle } = useTheme()
-  const navigate = useNavigate()
+  const { count } = useWishlist()
+  const [params] = useSearchParams()
 
   return (
     <>
       <header className="topbar">
-        <div className="topbar-inner">
-          <Link to="/" aria-label="Seat Lock home"><Logo /></Link>
-
-          <nav className="nav-pills">
-            <NavLink to="/" end>Events</NavLink>
-            {user && <NavLink to="/bookings">My tickets</NavLink>}
-            {user && <NavLink to="/organizer">Host</NavLink>}
-            {user?.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
-          </nav>
-
-          <div className="account">
+        <div className="topbar-row">
+          <Link to="/" className="logo-link" aria-label="Seat Lock home"><Logo /></Link>
+          <LocationPicker />
+          {/* key: when the URL's ?q= changes (e.g. "Clear search"), the box resets to match */}
+          <SearchBar key={params.get('q') ?? ''} />
+          <div className="topbar-actions">
             <button className="icon-btn" onClick={toggle}
                     aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
                     title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
               {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
             </button>
-            {user ? (
-              <div className="user-chip">
-                <span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span>
-                <span className="account-name">{user.username}</span>
-                <button className="link-btn" onClick={() => { logout(); navigate('/') }}>Log out</button>
-              </div>
-            ) : (
-              <Link to="/login" className="btn primary small">Log in</Link>
-            )}
+            {user ? <AccountMenu /> : <Link to="/login" className="btn primary small">Log in</Link>}
           </div>
         </div>
+
+        <nav className="topnav" aria-label="Main">
+          <div className="topnav-inner">
+            <NavLink to="/" end><CalendarIcon size={17} /> Events</NavLink>
+            <NavLink to="/bookings"><TicketIcon size={17} /> My tickets</NavLink>
+            <NavLink to="/wishlist">
+              <HeartIcon size={17} /> Wishlist {count > 0 && <span className="nav-count">{count}</span>}
+            </NavLink>
+            <span className="topnav-spacer" />
+            {user?.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
+            <NavLink to="/organizer" className="host-link"><SparkleIcon size={17} /> List your event</NavLink>
+          </div>
+        </nav>
       </header>
 
       <main className="page">
         <Outlet />
       </main>
 
-      <footer className="footer">
-        <div className="footer-inner">
-          <div className="footer-brand">
-            <Logo />
-            <p className="muted">Pick a seat, it's yours while you pay. No double bookings.</p>
-          </div>
-          <div className="footer-links">
-            <div>
-              <span className="label">Explore</span>
-              <Link to="/">All events</Link>
-              <Link to="/bookings">My tickets</Link>
-            </div>
-            <div>
-              <span className="label">Organisers</span>
-              <Link to="/organizer">Host an event</Link>
-              <Link to="/login">Sign up</Link>
-            </div>
-          </div>
-        </div>
-        <div className="footer-bottom">© {new Date().getFullYear()} Seat Lock</div>
-      </footer>
+      <Footer />
     </>
   )
 }
 
-function SunIcon() {
+function AccountMenu() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  if (!user) return null
+
+  const go = (to: string) => { setOpen(false); navigate(to) }
+
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </svg>
+    <div className="account" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
+      <button type="button" className="avatar-btn" aria-haspopup="menu" aria-expanded={open}
+              aria-label="Account menu" onClick={() => setOpen((o) => !o)}>
+        <span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span>
+      </button>
+      {open && (
+        <div className="menu account-menu" role="menu">
+          <div className="account-head">
+            <span className="avatar large">{user.username.slice(0, 1).toUpperCase()}</span>
+            <div>
+              <b>{user.username}</b>
+              <span className="muted">{user.email}</span>
+            </div>
+          </div>
+          <button type="button" role="menuitem" onClick={() => go('/bookings')}><TicketIcon size={17} /> My tickets</button>
+          <button type="button" role="menuitem" onClick={() => go('/wishlist')}><HeartIcon size={17} /> Wishlist</button>
+          <button type="button" role="menuitem" onClick={() => go('/organizer')}><SparkleIcon size={17} /> List your event</button>
+          <hr />
+          <button type="button" role="menuitem" className="danger-text"
+                  onClick={() => { setOpen(false); logout(); navigate('/') }}>
+            <LogoutIcon size={17} /> Log out
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
-function MoonIcon() {
+function Footer() {
+  const { cities, setCity } = useLocation()
+  const navigate = useNavigate()
+
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-    </svg>
+    <footer className="footer">
+      <div className="footer-inner">
+        <div className="footer-brand">
+          <Logo />
+          <p className="muted">
+            Your ticket to concerts, comedy, theatre and more. Choose your seats, pay securely and you're in.
+          </p>
+        </div>
+        <div className="footer-links">
+          <div>
+            <span className="label">Explore</span>
+            <Link to="/">All events</Link>
+            <Link to="/bookings">My tickets</Link>
+            <Link to="/wishlist">Wishlist</Link>
+          </div>
+          {cities.length > 0 && (
+            <div>
+              <span className="label">Cities</span>
+              {cities.slice(0, 5).map((c) => (
+                <button key={c} type="button" className="footer-link-btn"
+                        onClick={() => { setCity(c); navigate('/'); window.scrollTo(0, 0) }}>
+                  Events in {c}
+                </button>
+              ))}
+            </div>
+          )}
+          <div>
+            <span className="label">For organisers</span>
+            <Link to="/organizer">List your event</Link>
+            <Link to="/login">Create an account</Link>
+          </div>
+        </div>
+      </div>
+      <div className="footer-bottom">
+        <span>© {new Date().getFullYear()} Seat Lock. All rights reserved.</span>
+        <span>Secure checkout · Instant confirmation</span>
+      </div>
+    </footer>
   )
 }

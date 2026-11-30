@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, ApiError, type Booking, type EventT, type MyHold, type Seat } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { Countdown } from '../components/Countdown'
+import { HeartButton } from '../components/HeartButton'
 import { Poster } from '../components/Poster'
 import { formatDate, formatMoney, formatShortDate, splitSeatNumber } from '../format'
 import { useNow } from '../useNow'
@@ -70,7 +71,7 @@ export function EventPage() {
       const next = new Set(prev)
       if (next.has(seat.id)) next.delete(seat.id)
       else if (next.size + myHold.seat_ids.length < MAX_SEATS) next.add(seat.id)
-      else setMessage(`You can hold at most ${MAX_SEATS} seats.`)
+      else setMessage(`You can book up to ${MAX_SEATS} seats at a time.`)
       return next
     })
   }
@@ -100,7 +101,7 @@ export function EventPage() {
       const names = seats.filter((s) => taken.includes(s.id)).map((s) => s.seat_number)
       setSelected((prev) => new Set([...prev].filter((id) => !taken.includes(id))))
       throw new Error(
-        `Sorry, ${names.join(', ')} ${names.length === 1 ? 'was' : 'were'} just taken. Nothing was held, please try again.`,
+        `Sorry, ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} no longer available. Please choose different seats.`,
         { cause: e },
       )
     }
@@ -141,12 +142,18 @@ export function EventPage() {
           <Poster event={event} size="thumb" />
           <div className="event-banner-info">
             <Link to="/" className="back-link">← All events</Link>
-            <h1>{event.name}</h1>
+            <div className="title-row">
+              <h1>{event.name}</h1>
+              <HeartButton eventId={event.id} className="large" />
+            </div>
             {event.description && <p className="hero-desc">{event.description}</p>}
             <div className="meta-row">
               <span className="meta">📅 {formatShortDate(event.starts_at)}</span>
+              {(event.venue || event.city) && (
+                <span className="meta">📍 {[event.venue, event.city].filter(Boolean).join(', ')}</span>
+              )}
               <span className="meta">🎫 {formatMoney(event.ticket_price)} per seat</span>
-              {seats.length > 0 && <span className="meta">💺 {availableCount} of {seats.length} left</span>}
+              {seats.length > 0 && <span className="meta">💺 {availableCount} seats available</span>}
             </div>
           </div>
         </div>
@@ -155,11 +162,11 @@ export function EventPage() {
       {!saleOpen && <p className="notice">Ticket sales open {formatDate(event.sale_opens_at)}.</p>}
       {started && <p className="notice">This event has already started.</p>}
       {saleOpen && !started && !user && (
-        <p className="notice"><Link to={`/login?next=/events/${eventId}`}>Log in</Link> to pick your seats.</p>
+        <p className="notice"><Link to={`/login?next=/events/${eventId}`}>Log in</Link> to book your seats.</p>
       )}
       {pending && (
         <p className="notice">
-          You have an unpaid booking for this event (<Countdown until={pending.expires_at} onExpire={refresh} /> left).{' '}
+          Your booking for this event is awaiting payment (<Countdown until={pending.expires_at} onExpire={refresh} /> left).{' '}
           <Link to={`/bookings/${pending.id}`}>Continue to payment →</Link>
         </p>
       )}
@@ -167,14 +174,14 @@ export function EventPage() {
       <section className="seat-card">
         <div className="seat-card-head">
           <h2 className="section-title">Choose your seats</h2>
-          <span className="muted">Max {MAX_SEATS} per booking</span>
+          <span className="muted">Up to {MAX_SEATS} tickets per booking</span>
         </div>
 
         {seats.length === 0 ? (
-          <p className="muted center">The organizer hasn't added seats yet.</p>
+          <p className="muted center">Seating for this event will be announced soon.</p>
         ) : (
           <div className="seat-map">
-            <div className="screen"><span>STAGE THIS WAY</span></div>
+            <div className="screen"><span>STAGE</span></div>
             {[...rows].map(([row, rowSeats]) => (
               <div key={row} className="seat-row">
                 <span className="row-label">{row}</span>
@@ -197,8 +204,8 @@ export function EventPage() {
         <div className="legend">
           <span><i className="seat available" /> Available</span>
           <span><i className="seat selected" /> Selected</span>
-          <span><i className="seat mine" /> Held by you</span>
-          <span><i className="seat held" /> Held by others</span>
+          <span><i className="seat mine" /> Reserved for you</span>
+          <span><i className="seat held" /> Reserved</span>
           <span><i className="seat booked" /> Sold</span>
         </div>
       </section>
@@ -211,18 +218,18 @@ export function EventPage() {
             {heldCount > 0 && myHold.held_until ? (
               <>
                 <div>
-                  <div className="bar-title">{heldNames.join(', ')} held for you</div>
+                  <div className="bar-title">{heldNames.join(', ')} reserved for you</div>
                   <div className="muted">
-                    Complete checkout in <Countdown until={myHold.held_until} onExpire={refresh} />
+                    Complete your booking in <Countdown until={myHold.held_until} onExpire={refresh} />
                   </div>
                 </div>
                 <div className="bar-actions">
-                  <button className="ghost" onClick={release} disabled={busy}>Release</button>
+                  <button className="ghost" onClick={release} disabled={busy}>Change seats</button>
                   {selected.size > 0 && (
-                    <button className="ghost" onClick={holdSelected} disabled={busy}>+ Lock {selected.size} more</button>
+                    <button className="ghost" onClick={holdSelected} disabled={busy}>Add {selected.size} more</button>
                   )}
                   <button className="primary big" onClick={checkout} disabled={busy}>
-                    Checkout · {formatMoney(price * heldCount)}
+                    Proceed · {formatMoney(price * heldCount)}
                   </button>
                 </div>
               </>
@@ -230,11 +237,11 @@ export function EventPage() {
               <>
                 <div>
                   <div className="bar-title">{selected.size} seat{selected.size > 1 ? 's' : ''} · {selectedNames.join(', ')}</div>
-                  <div className="muted">We'll lock them for you for a few minutes</div>
+                  <div className="muted">{formatMoney(price)} each · seats are reserved while you check out</div>
                 </div>
                 <div className="bar-actions">
                   <button className="primary big" onClick={holdSelected} disabled={busy}>
-                    {busy ? 'Locking…' : `Lock seats · ${formatMoney(price * selected.size)}`}
+                    {busy ? 'Reserving…' : `Book · ${formatMoney(price * selected.size)}`}
                   </button>
                 </div>
               </>

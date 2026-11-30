@@ -9,6 +9,8 @@ export type EventT = {
   name: string
   description: string | null
   photo_url: string | null
+  venue: string | null
+  city: string | null
   starts_at: string
   sale_opens_at: string
   ticket_price: string
@@ -71,7 +73,7 @@ function messageFrom(detail: unknown): string {
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) {
     // 422 validation errors
-    return detail.map((d: { msg?: string }) => d.msg ?? 'Invalid input').join('; ')
+    return detail.map((d: { msg?: string }) => (d.msg ?? 'Invalid input').replace(/^Value error, /, '')).join('; ')
   }
   if (detail && typeof detail === 'object' && 'message' in detail) return String(detail.message)
   return 'Something went wrong'

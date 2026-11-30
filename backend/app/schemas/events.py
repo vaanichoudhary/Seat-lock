@@ -9,6 +9,8 @@ class EventCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=255)
     photo_url: str | None = Field(default=None, max_length=255)
+    venue: str | None = Field(default=None, max_length=120)
+    city: str | None = Field(default=None, max_length=60)
     starts_at: AwareDatetime
     sale_opens_at: AwareDatetime
     ticket_price: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
@@ -16,7 +18,7 @@ class EventCreate(BaseModel):
     @model_validator(mode="after")
     def sale_opens_before_start(self):
         if self.sale_opens_at >= self.starts_at:
-            raise ValueError("sale_opens_at must be before starts_at")
+            raise ValueError("Ticket sales must open before the event starts.")
         return self
 
 
@@ -24,6 +26,8 @@ class EventUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=255)
     photo_url: str | None = Field(default=None, max_length=255)
+    venue: str | None = Field(default=None, max_length=120)
+    city: str | None = Field(default=None, max_length=60)
     starts_at: AwareDatetime | None = None
     sale_opens_at: AwareDatetime | None = None
     ticket_price: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
@@ -32,7 +36,7 @@ class EventUpdate(BaseModel):
     def sale_opens_before_start(self):
         # partial updates are re-checked in the route against stored values
         if self.starts_at and self.sale_opens_at and self.sale_opens_at >= self.starts_at:
-            raise ValueError("sale_opens_at must be before starts_at")
+            raise ValueError("Ticket sales must open before the event starts.")
         return self
 
 
@@ -44,6 +48,8 @@ class EventOut(BaseModel):
     name: str
     description: str | None
     photo_url: str | None
+    venue: str | None
+    city: str | None
     starts_at: AwareDatetime
     sale_opens_at: AwareDatetime
     ticket_price: Decimal

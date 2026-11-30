@@ -18,7 +18,7 @@ function HostDashboard() {
   const { user } = useAuth()
   const [events, setEvents] = useState<EventT[]>([])
   const [form, setForm] = useState({
-    name: '', description: '', starts_at: '', sale_opens_at: '', ticket_price: '', rows: '5', seats_per_row: '10',
+    name: '', description: '', venue: '', city: '', starts_at: '', sale_opens_at: '', ticket_price: '', rows: '5', seats_per_row: '10',
   })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -44,6 +44,8 @@ function HostDashboard() {
         body: {
           name: form.name,
           description: form.description || null,
+          venue: form.venue.trim() || null,
+          city: form.city.trim() || null,
           starts_at: toIso(form.starts_at),
           sale_opens_at: toIso(form.sale_opens_at),
           ticket_price: form.ticket_price,
@@ -68,9 +70,15 @@ function HostDashboard() {
       <div className="two-col">
         <form onSubmit={submit} className="card stack">
           <Poster event={{ id: events.length + 1, organizer_id: 0, name: form.name || 'Your event name',
-                           description: null, photo_url: null, starts_at: '', sale_opens_at: '', ticket_price: '' }} />
-          <label>Name<input value={form.name} onChange={set('name')} maxLength={100} required /></label>
+                           description: null, photo_url: null, venue: null, city: null, starts_at: '', sale_opens_at: '', ticket_price: '' }} />
+          <label>Event name<input value={form.name} onChange={set('name')} maxLength={100} required /></label>
           <label>Description<input value={form.description} onChange={set('description')} maxLength={255} /></label>
+          <div className="inline">
+            <label>Venue<input value={form.venue} onChange={set('venue')} maxLength={120} required
+                                placeholder="e.g. Royal Opera Hall" /></label>
+            <label>City<input value={form.city} onChange={set('city')} maxLength={60} required
+                               placeholder="e.g. Mumbai" /></label>
+          </div>
           <label>Ticket sales open<input type="datetime-local" value={form.sale_opens_at} onChange={set('sale_opens_at')} required /></label>
           <label>Event starts<input type="datetime-local" value={form.starts_at} onChange={set('starts_at')} required /></label>
           <label>Price per seat (₹)<input type="number" min="1" step="0.01" value={form.ticket_price} onChange={set('ticket_price')} required /></label>
@@ -85,7 +93,7 @@ function HostDashboard() {
 
         <div className="stack">
           <h2 className="section-title">Your events</h2>
-          {events.length === 0 && <p className="muted">None yet.</p>}
+          {events.length === 0 && <p className="muted">You haven't created any events yet.</p>}
           {events.map((ev) => (
             <Link key={ev.id} to={`/events/${ev.id}`} className="stub">
               <Poster event={ev} size="thumb" />

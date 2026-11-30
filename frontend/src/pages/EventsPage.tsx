@@ -1,71 +1,78 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api, type EventT } from '../api'
+import { EventCard } from '../components/EventCard'
+import { HeartButton } from '../components/HeartButton'
 import { Poster } from '../components/Poster'
-import { dateChip, formatMoney, formatShortDate } from '../format'
+import { formatMoney, formatShortDate } from '../format'
+import { useLocation } from '../location/LocationContext'
 import { useNow } from '../useNow'
 
-type Filter = 'all' | 'onsale' | 'soon'
+type Filter = 'all' | 'onsale' | 'soon' | 'week'
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All events' },
-  { key: 'onsale', label: '🔥 On sale now' },
-  { key: 'soon', label: '⏳ Opening soon' },
+  { key: 'all', label: 'All' },
+  { key: 'onsale', label: 'On sale now' },
+  { key: 'week', label: 'This week' },
+  { key: 'soon', label: 'Opening soon' },
 ]
+const WEEK = 7 * 24 * 60 * 60 * 1000
 
 export function EventsPage() {
-  const [events, setEvents] = useState<EventT[] | null>(null)
-  const [error, setError] = useState('')
+  const [params, setParams] = useSearchParams()
+  const q = (params.get('q') ?? '').trim()
+  const { city, setCity } = useLocation()
   const [filter, setFilter] = useState<Filter>('all')
-  const [query, setQuery] = useState('')
+  const [error, setError] = useState('')
   const now = useNow(30_000)
 
+  // remember WHICH search the data belongs to, so we know when it is out of date
+  const key = `${q}|${city ?? ''}`
+  const [data, setData] = useState<{ key: string; events: EventT[] } | null>(null)
+
   useEffect(() => {
-    api<EventT[]>('/events?limit=100')
-      .then(setEvents)
+    const search = new URLSearchParams({ limit: '100' })
+    if (q) search.set('q', q)
+    if (city) search.set('city', city)
+    api<EventT[]>(`/events?${search}`)
+      .then((events) => setData({ key: `${q}|${city ?? ''}`, events }))
       .catch((e) => setError(e.message))
-  }, [])
+  }, [q, city])
 
   if (error) return <p className="error">{error}</p>
-  if (!events) return <SkeletonGrid />
+  if (!data) return <SkeletonGrid />
+  const refreshing = data.key !== key   // new search running; keep showing the old results meanwhile
 
-  const withState = events
-    .map((ev) => {
-      const saleOpen = new Date(ev.sale_opens_at).getTime() <= now
-      const started = new Date(ev.starts_at).getTime() <= now
-      return { ev, saleOpen, started }
-    })
-    .filter(({ started }) => !started)
-    .sort((a, b) => new Date(a.ev.starts_at).getTime() - new Date(b.ev.starts_at).getTime())
-
-  const featured = withState.find((x) => x.saleOpen) ?? withState[0]
-  const shown = withState.filter(({ ev, saleOpen }) => {
-    if (filter === 'onsale' && !saleOpen) return false
-    if (filter === 'soon' && saleOpen) return false
-    return ev.name.toLowerCase().includes(query.trim().toLowerCase())
+  const upcoming = data.events
+    .filter((ev) => new Date(ev.starts_at).getTime() > now)
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+  const isOnSale = (ev: EventT) => new Date(ev.sale_opens_at).getTime() <= now
+  const shown = upcoming.filter((ev) => {
+    if (filter === 'onsale') return isOnSale(ev)
+    if (filter === 'soon') return !isOnSale(ev)
+    if (filter === 'week') return new Date(ev.starts_at).getTime() - now < WEEK
+    return true
   })
+  const featured = upcoming.find(isOnSale) ?? upcoming[0]
+  const where = city ? ` in ${city}` : ''
 
   return (
-    <>
-      {featured && (
-        <Link to={`/events/${featured.ev.id}`} className="hero">
-          <Poster event={featured.ev} size="hero" />
-          <div className="hero-body">
-            <span className="eyebrow">{featured.saleOpen ? 'Featured · On sale' : 'Featured · Coming soon'}</span>
-            <h1 className="hero-title">{featured.ev.name}</h1>
-            {featured.ev.description && <p className="hero-desc">{featured.ev.description}</p>}
-            <p className="hero-meta">{formatShortDate(featured.ev.starts_at)}</p>
-            <span className="btn primary">
-              {featured.saleOpen ? `Book from ${formatMoney(featured.ev.ticket_price)}` : 'View details'}
-            </span>
+    <div className={refreshing ? 'is-refreshing' : ''}>
+      {q ? (
+        <div className="results-head">
+          <div>
+            <span className="eyebrow">Search results</span>
+            <h1 className="page-title">“{q}”{where}</h1>
+            <p className="muted">{upcoming.length} {upcoming.length === 1 ? 'event' : 'events'} found</p>
           </div>
-        </Link>
+          <button className="ghost" onClick={() => setParams({})}>Clear search</button>
+        </div>
+      ) : (
+        featured && <Hero event={featured} onSale={isOnSale(featured)} />
       )}
 
       <div className="section-head">
-        <h2 className="section-title">Upcoming events</h2>
-        <input className="search" placeholder="Search events…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <h2 className="section-title">{q ? 'Matching events' : `Upcoming events${where}`}</h2>
       </div>
-
       <div className="chips">
         {FILTERS.map((f) => (
           <button key={f.key} className={`chip ${filter === f.key ? 'active' : ''}`} onClick={() => setFilter(f.key)}>
@@ -77,37 +84,42 @@ export function EventsPage() {
       {shown.length === 0 ? (
         <div className="empty">
           <span className="empty-icon">🎭</span>
-          <p>No events match. Try another filter.</p>
+          <h2>{city && !q ? `No upcoming events in ${city} yet` : 'No events found'}</h2>
+          <p>{q ? 'Try a different search term or check the spelling.' : 'Try a different filter, or look in another city.'}</p>
+          {city && <button className="primary" onClick={() => setCity(null)}>Show events in all cities</button>}
         </div>
       ) : (
         <div className="poster-grid">
-          {shown.map(({ ev, saleOpen }) => {
-            const chip = dateChip(ev.starts_at)
-            return (
-              <Link key={ev.id} to={`/events/${ev.id}`} className="event-card">
-                <div className="event-card-media">
-                  <Poster event={ev} />
-                  <span className="date-chip"><b>{chip.day}</b>{chip.month}</span>
-                  {saleOpen
-                    ? <span className="tag live">● Selling fast</span>
-                    : <span className="tag">Opens {formatShortDate(ev.sale_opens_at)}</span>}
-                </div>
-                <div className="event-card-body">
-                  <h3>{ev.name}</h3>
-                  <p className="muted">{formatShortDate(ev.starts_at)}</p>
-                  <p className="price">{formatMoney(ev.ticket_price)} <span className="muted">onwards</span></p>
-                </div>
-              </Link>
-            )
-          })}
+          {shown.map((ev) => <EventCard key={ev.id} event={ev} now={now} />)}
         </div>
       )}
-    </>
+    </div>
+  )
+}
+
+function Hero({ event, onSale }: { event: EventT; onSale: boolean }) {
+  const place = [event.venue, event.city].filter(Boolean).join(', ')
+  return (
+    <Link to={`/events/${event.id}`} className="hero">
+      <Poster event={event} size="hero" />
+      <div className="hero-body">
+        <span className="eyebrow">{onSale ? 'Featured · Tickets on sale' : 'Featured · Coming soon'}</span>
+        <h1 className="hero-title">{event.name}</h1>
+        {event.description && <p className="hero-desc">{event.description}</p>}
+        <p className="hero-meta">
+          {formatShortDate(event.starts_at)}{place && <><br /><span className="muted">{place}</span></>}
+        </p>
+        <div className="hero-actions">
+          <span className="btn primary">{onSale ? `Book from ${formatMoney(event.ticket_price)}` : 'View details'}</span>
+          <HeartButton eventId={event.id} className="large" />
+        </div>
+      </div>
+    </Link>
   )
 }
 
 function SkeletonGrid() {
-  // free-tier backend can take up to a minute to wake from sleep
+  // a hosted backend on a free plan can take a while to wake up after being idle
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), 4000)
@@ -116,11 +128,7 @@ function SkeletonGrid() {
 
   return (
     <>
-      {slow && (
-        <p className="muted" style={{ textAlign: 'center' }}>
-          ☕ Waking up the server (free hosting sleeps when idle). This can take up to a minute…
-        </p>
-      )}
+      {slow && <p className="muted center">Loading the latest events, this can take a few seconds…</p>}
       <div className="hero skeleton" />
       <div className="poster-grid">
         {Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton skeleton-card" />)}

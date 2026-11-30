@@ -119,6 +119,8 @@ class Event(TimestampMixin, Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     sale_opens_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ticket_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    venue: Mapped[str | None] = mapped_column(String(120))
+    city: Mapped[str | None] = mapped_column(String(60), index=True)   # indexed: the location filter searches it
 
 
 class Seat(TimestampMixin, Base):
@@ -222,3 +224,19 @@ class OutboxEvent(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WishlistItem(Base):
+    """An event a user saved for later. One row per (user, event)."""
+    __tablename__ = "wishlist_items"
+    __table_args__ = (
+        # the same event can't be saved twice by the same user
+        UniqueConstraint("user_id", "event_id", name="uq_wishlist_user_event"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
