@@ -69,7 +69,7 @@ async def create_booking(
     )
     seats = list(result.scalars().all())
     if not seats:
-        raise HTTPException(status.HTTP_409_CONFLICT, "You are not holding any seats for this event")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Your seat reservation has expired. Please select your seats again.")
 
     await expire_stale_bookings(db, [s.id for s in seats], now)
 
@@ -93,7 +93,7 @@ async def create_booking(
         await db.commit()
     except IntegrityError:  # uq_one_active_booking_per_seat
         await db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "These seats are already in a pending booking")
+        raise HTTPException(status.HTTP_409_CONFLICT, "These seats are already part of a booking awaiting payment.")
 
     await db.refresh(booking)  # load server-generated created_at
     return (await _with_seats(db, [booking]))[0]
@@ -125,7 +125,7 @@ async def cancel_booking(
 ):
     booking = await get_own_booking(db, booking_id, user, lock=True)
     if booking.status != BookingStatus.PENDING:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Cannot cancel a {booking.status.value} booking")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This booking is already {booking.status.value} and can't be cancelled.")
     await release_booking(db, booking, BookingStatus.CANCELLED)
     await db.commit()
     return (await _with_seats(db, [booking]))[0]

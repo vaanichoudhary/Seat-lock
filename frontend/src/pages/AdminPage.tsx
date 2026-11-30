@@ -50,7 +50,7 @@ export function AdminPage() {
       {applications?.length === 0 && (
         <div className="empty">
           <span className="empty-icon">📭</span>
-          <p>Nothing here.</p>
+          <p>No applications to show.</p>
         </div>
       )}
       <div className="stack" style={{ marginTop: '1rem' }}>

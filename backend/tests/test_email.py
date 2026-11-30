@@ -19,12 +19,13 @@ def make(event_name="Neon Nights Live", username="alice"):
 
 def test_confirmation_email_has_the_booking_details():
     mail = make()
-    assert mail.subject == "Confirmed: Neon Nights Live · booking #12"
+    assert mail.subject == "Your tickets are here: Neon Nights Live"
     for part in (mail.text, mail.html):
         assert "Sat, 5 Dec 2026 · 7:00 PM IST" in part
         assert "A1, A2" in part
         assert "₹2,998" in part
         assert "http://localhost:5173/bookings/12" in part
+        assert "SL000012" in part   # the booking ID customers see
 
 
 def test_names_typed_by_users_cannot_inject_html():

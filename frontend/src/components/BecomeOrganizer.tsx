@@ -53,10 +53,10 @@ export function BecomeOrganizer() {
         <h1 className="page-title">Host an event</h1>
         <div className="card stack" style={{ maxWidth: 640 }}>
           <div><span className="status-pill pending">Under review</span></div>
-          <h2 className="section-title">Thanks, we're checking your details</h2>
+          <h2 className="section-title">Application received</h2>
           <p className="muted">
-            You applied on {formatShortDate(application.created_at)}. We'll email you as soon as an admin
-            reviews it. Once approved, this page turns into your event dashboard.
+            You applied on {formatShortDate(application.created_at)}. Our team will review it and email you
+            with a decision. Once approved, this page becomes your event dashboard.
           </p>
           <ApplicationSummary application={application} />
         </div>
@@ -64,7 +64,7 @@ export function BecomeOrganizer() {
     )
   }
 
-  if (application?.status === 'approved') return <p className="muted">Approved! Loading your dashboard…</p>
+  if (application?.status === 'approved') return <p className="muted">Application approved. Loading your dashboard…</p>
 
   const rejected = application?.status === 'rejected'
   return (
@@ -82,13 +82,13 @@ export function BecomeOrganizer() {
           <div className="card stack">
             <h2 className="section-title">Sell tickets on Seat Lock</h2>
             <p className="muted">
-              Tell us who you are and what you're planning. An admin checks every application by hand,
-              so real details get approved fastest.
+              Tell us about you and the events you plan to host. Every application is reviewed by our
+              team, and complete, accurate details help us approve it faster.
             </p>
             <ol className="muted" style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: 1.7 }}>
-              <li>Fill in this form</li>
-              <li>An admin reviews it, usually within a day</li>
-              <li>You get an email, and can start creating events</li>
+              <li>Submit your application</li>
+              <li>Our team reviews it, usually within 1–2 business days</li>
+              <li>Once approved, start creating events and selling tickets</li>
             </ol>
           </div>
         </div>

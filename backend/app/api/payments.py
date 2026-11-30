@@ -58,9 +58,9 @@ async def pay_for_booking(
         return _replay(saved, request_hash)
 
     if booking.status != BookingStatus.PENDING:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Booking is {booking.status.value}")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This booking is {booking.status.value} and can no longer be paid for.")
     if booking.expires_at <= datetime.now(timezone.utc):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Booking has expired, please hold the seats again")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This booking has expired. Please select your seats again.")
 
     # a new key for a booking that already has a live payment is still a double charge
     open_payment = await db.execute(

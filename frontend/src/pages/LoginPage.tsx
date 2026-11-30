@@ -36,15 +36,15 @@ export function LoginPage() {
     <div className="auth">
       <div className="auth-art">
         <div className="auth-art-inner">
-          <span className="eyebrow">seatlock</span>
-          <h1>Your seat.<br />Locked in seconds.</h1>
-          <p>Pick a seat, we hold it just for you while you pay. No double bookings, ever.</p>
+          <span className="eyebrow">Seat Lock</span>
+          <h1>The best seats.<br />Booked in seconds.</h1>
+          <p>Concerts, comedy, theatre and more. Discover what's on and choose your seats in a few taps.</p>
         </div>
       </div>
 
       <div className="auth-form">
         <h2>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-        <p className="muted">{mode === 'login' ? 'Log in to book your seats.' : 'It takes less than a minute.'}</p>
+        <p className="muted">{mode === 'login' ? 'Log in to continue to your account.' : 'Join Seat Lock to book tickets in seconds.'}</p>
 
         <div className="segmented">
           <button className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>Log in</button>

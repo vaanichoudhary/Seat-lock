@@ -169,4 +169,4 @@ def test_rejection_email_escapes_the_admins_reason():
     )
     assert "<script>" not in mail.html and "&lt;script&gt;" in mail.html
     assert "<b>Org</b>" not in mail.html
-    assert "Reason: <script>x</script>" in mail.text
+    assert "Feedback from our team: <script>x</script>" in mail.text

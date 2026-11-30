@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Booking, type EventT } from '../api'
 import { Poster } from '../components/Poster'
-import { formatMoney, formatShortDate } from '../format'
+import { bookingRef, formatMoney, formatShortDate } from '../format'
 
 const STATUS_TEXT: Record<Booking['status'], string> = {
-  pending: 'Awaiting payment',
+  pending: 'Payment pending',
   confirmed: 'Confirmed',
   failed: 'Failed',
   expired: 'Expired',
@@ -33,8 +33,8 @@ export function MyBookingsPage() {
       {bookings.length === 0 && (
         <div className="empty">
           <span className="empty-icon">🎟️</span>
-          <p>No tickets yet.</p>
-          <Link to="/" className="btn primary">Find an event</Link>
+          <p>You haven't booked any tickets yet.</p>
+          <Link to="/" className="btn primary">Explore events</Link>
         </div>
       )}
       <div className="stack">
@@ -51,7 +51,7 @@ export function MyBookingsPage() {
                 </p>
               </div>
               <div className="stub-side">
-                <span className="label">#{b.id}</span>
+                <span className="label">{bookingRef(b.id)}</span>
                 <b>{formatMoney(b.total_amount)}</b>
               </div>
             </Link>

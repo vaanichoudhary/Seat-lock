@@ -25,3 +25,8 @@ export function splitSeatNumber(seatNumber: string): { row: string; number: numb
   const match = /^([A-Z]+)(\d+)$/.exec(seatNumber)
   return match ? { row: match[1], number: Number(match[2]) } : { row: '?', number: 0 }
 }
+
+// the booking code customers see (same as in emails): 12 -> "SL000012"
+export function bookingRef(id: number): string {
+  return `SL${String(id).padStart(6, '0')}`
+}

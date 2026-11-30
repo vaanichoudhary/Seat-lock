@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { api, type Booking, type EventT, type GatewayResult, type Payment } from '../api'
 import { Countdown } from '../components/Countdown'
 import { Poster } from '../components/Poster'
-import { formatDate, formatMoney, formatShortDate } from '../format'
+import { bookingRef, formatDate, formatMoney, formatShortDate } from '../format'
 
 // One idempotency key per booking (per tab), so reloads and double clicks never charge twice.
 function idempotencyKeyFor(bookingId: number): string {
@@ -17,7 +17,7 @@ function idempotencyKeyFor(bookingId: number): string {
 }
 
 const STATUS_TEXT: Record<Booking['status'], string> = {
-  pending: 'Awaiting payment',
+  pending: 'Payment pending',
   confirmed: 'Confirmed',
   failed: 'Payment failed',
   expired: 'Expired',
@@ -98,7 +98,7 @@ export function BookingPage() {
         </div>
 
         <div className="ticket-grid">
-          <div><span className="label">Booking ID</span><b>#{booking.id}</b></div>
+          <div><span className="label">Booking ID</span><b>{bookingRef(booking.id)}</b></div>
           <div><span className="label">Seats</span><b>{booking.seats.map((s) => s.seat_number).join(', ')}</b></div>
           <div><span className="label">Tickets</span><b>{booking.seats.length}</b></div>
           <div><span className="label">Booked</span><b>{formatDate(booking.created_at)}</b></div>
@@ -111,7 +111,7 @@ export function BookingPage() {
             {booking.seats.map((s) => (
               <tr key={s.seat_id}><td>Seat {s.seat_number}</td><td>{formatMoney(s.price)}</td></tr>
             ))}
-            <tr className="total"><td>Total</td><td>{formatMoney(booking.total_amount)}</td></tr>
+            <tr className="total"><td>Total amount</td><td>{formatMoney(booking.total_amount)}</td></tr>
           </tbody>
         </table>
 
@@ -119,8 +119,10 @@ export function BookingPage() {
           <div className="confirmed-box">
             <span className="big-check">✓</span>
             <div>
-              <b>You're going!</b>
-              <p className="muted">Show booking #{booking.id} at the entry gate.</p>
+              <b>Booking confirmed</b>
+              <p className="muted">
+                Your tickets have been sent to your email. Show booking ID {bookingRef(booking.id)} at the venue entrance.
+              </p>
             </div>
           </div>
         )}
@@ -128,41 +130,52 @@ export function BookingPage() {
         {isPending && (
           <>
             <div className="timer-box">
-              Pay within <Countdown until={booking.expires_at} onExpire={load} /> or your seats are released.
+              Complete payment within <Countdown until={booking.expires_at} onExpire={load} /> to confirm your seats.
             </div>
 
             {!payment ? (
               <div className="actions">
                 <button className="primary big grow" onClick={startPayment} disabled={busy}>
-                  {busy ? 'Starting payment…' : `Pay ${formatMoney(booking.total_amount)}`}
+                  {busy ? 'Please wait…' : `Proceed to pay ${formatMoney(booking.total_amount)}`}
                 </button>
-                <button className="ghost" onClick={cancel} disabled={busy}>Cancel</button>
+                <button className="ghost" onClick={cancel} disabled={busy}>Cancel booking</button>
               </div>
             ) : (
               <div className="gateway">
                 <div className="gateway-head">
-                  <b>Mock payment gateway</b>
-                  <span className="tag">DEV ONLY</span>
+                  <b>Secure checkout</b>
+                  <span className="status-pill">Demo mode</span>
                 </div>
-                <p className="muted">A real site would now open the bank's page. Pick what happens:</p>
+                <p className="muted">This is a demo checkout. No real money will be charged.</p>
                 <div className="actions">
-                  <button className="success-btn grow" onClick={() => finishPayment('succeeded')} disabled={busy}>
-                    ✓ Payment succeeds
-                  </button>
-                  <button className="danger grow" onClick={() => finishPayment('failed')} disabled={busy}>
-                    ✕ Payment fails
+                  <button className="primary big grow" onClick={() => finishPayment('succeeded')} disabled={busy}>
+                    {busy ? 'Processing…' : `Pay ${formatMoney(booking.total_amount)}`}
                   </button>
                 </div>
+                <button className="text-btn" onClick={() => finishPayment('failed')} disabled={busy}>
+                  Simulate a declined payment
+                </button>
               </div>
             )}
           </>
         )}
 
         {booking.status === 'failed' && (
-          <p className="notice">Your seats were released. <Link to={`/events/${booking.event_id}`}>Pick seats again</Link>.</p>
+          <p className="notice">
+            Your payment was unsuccessful and no money was charged. The seats have been released.{' '}
+            <Link to={`/events/${booking.event_id}`}>Choose seats again</Link>
+          </p>
         )}
         {booking.status === 'expired' && (
-          <p className="notice">Time ran out and the seats were released. <Link to={`/events/${booking.event_id}`}>Try again</Link>.</p>
+          <p className="notice">
+            This booking expired because payment wasn't completed in time.{' '}
+            <Link to={`/events/${booking.event_id}`}>Book again</Link>
+          </p>
+        )}
+        {booking.status === 'cancelled' && (
+          <p className="notice">
+            This booking was cancelled. <Link to={`/events/${booking.event_id}`}>Book again</Link>
+          </p>
         )}
         {error && <p className="error">{error}</p>}
       </article>

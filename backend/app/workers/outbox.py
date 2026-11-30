@@ -41,6 +41,7 @@ async def _send_booking_confirmed(db: AsyncSession, event: OutboxEvent) -> None:
         seats=seats,
         total=booking.total_amount,
         booking_url=f"{settings.frontend_url}/bookings/{booking.id}",
+        image_url=show.photo_url,
     ))
     logger.info("EMAIL to %s: booking #%s confirmed, seats %s", user.email, booking.id, ", ".join(seats))
 
