@@ -132,21 +132,33 @@ Commit everything and push. Render and Vercel deploy from your GitHub repo. Neve
 4. **Create Web Service.** The first build takes a few minutes. Every deploy runs `alembic upgrade head` automatically.
 5. Open `https://<your-service>.onrender.com/health/db`. You should see `{"db":1}`.
 
-### 4. Put the demo events in the production database (once)
+### 4. Fill the production database
 From your laptop, in a **new** PowerShell window:
 ```powershell
 cd backend
-.venv\Scripts\activate
+.venv\Scriptsctivate
 $env:DATABASE_URL = "<the Neon connection string>"
 $env:SEED_ORGANIZER_PASSWORD = "<a password only you know>"
+$env:SEED_ADMIN_EMAIL = "<your admin email>"           # optional
+$env:SEED_ADMIN_PASSWORD = "<a strong admin password>"  # optional
+$env:SEED_DEMO_PASSWORD = "<password for demo@example.com>"  # optional: a login for visitors to try
 python -m scripts.seed --production
 ```
 Then **close that window**, so the Neon URL doesn't stay set while you run local commands like `pytest`.
 
-If this fails with `socket.gaierror: [Errno 11001] getaddrinfo failed`, your internet provider's DNS can't resolve the Neon host (some providers, e.g. Jio, refuse these lookups). Set your network adapter's DNS to `8.8.8.8` / `1.1.1.1` (Windows Settings → Network & internet → your connection → DNS server assignment → Manual) and try again. Check with `nslookup <your-neon-host>`.
-Organizer login on the live site: `organizer@example.com` / the password you just chose.
+What it does (safe to run again any time, it never deletes anything):
+- creates the organizer, the optional admin and the optional demo account if they don't exist (it never changes an existing password)
+- adds the 20 demo events across 6 cities, with venues, photos and seats
+- fills in a missing venue, city or photo on older events
+- moves demo events whose date has passed to new future dates, so the live demo never looks empty. **Run it again every few weeks.**
 
-To review organizer applications on the live site, sign up there with your own email, then in that same window:
+To start completely fresh instead, add `--reset`: it deletes all events, bookings, payments and wishlists first (user accounts are always kept).
+
+If this fails with `socket.gaierror: [Errno 11001] getaddrinfo failed`, your internet provider's DNS can't resolve the Neon host (some providers, e.g. Jio, refuse these lookups). Set your network adapter's DNS to `8.8.8.8` / `1.1.1.1` (Windows Settings → Network & internet → your connection → DNS server assignment → Manual) and try again. Check with `nslookup <your-neon-host>`.
+
+Logins on the live site: `organizer@example.com` / your organizer password, and `demo@example.com` / your demo password (if set).
+
+To make an existing account an admin later:
 ```powershell
 python -m scripts.make_admin you@example.com --production
 ```
