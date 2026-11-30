@@ -73,6 +73,6 @@ async def health_redis():
     result = await redis_client.ping()
     return {"redis": result}
 
-@app.get("/admin-only")
-async def admin_only(user: User = Depends(require_role(UserRole.ADMIN))):
+@app.get("/admin")
+async def admin(user: User = Depends(require_role(UserRole.ADMIN))):
     return {"hello": user.username}
