@@ -4,14 +4,13 @@ import { useAuth } from '../auth/AuthContext'
 import { useLocation } from '../location/LocationContext'
 import { useTheme } from '../useTheme'
 import { useWishlist } from '../wishlist/WishlistContext'
-import { CalendarIcon, HeartIcon, LogoutIcon, MoonIcon, SparkleIcon, SunIcon, TicketIcon } from './Icons'
+import { CalendarIcon, ChevronDownIcon, HeartIcon, LogoutIcon, MoonIcon, PlusIcon, SunIcon, TicketIcon } from './Icons'
 import { LocationPicker } from './LocationPicker'
 import { Logo } from './Logo'
 import { SearchBar } from './SearchBar'
 
 export function Layout() {
   const { user } = useAuth()
-  const { theme, toggle } = useTheme()
   const { count } = useWishlist()
   const [params] = useSearchParams()
 
@@ -24,12 +23,15 @@ export function Layout() {
           {/* key: when the URL's ?q= changes (e.g. "Clear search"), the box resets to match */}
           <SearchBar key={params.get('q') ?? ''} />
           <div className="topbar-actions">
-            <button className="icon-btn" onClick={toggle}
-                    aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                    title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
-              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-            </button>
-            {user ? <AccountMenu /> : <Link to="/login" className="btn primary small">Log in</Link>}
+            <Link to="/organizer" className="btn host-btn"><PlusIcon size={16} /> <span>List your event</span></Link>
+            {user ? (
+              <AccountMenu />
+            ) : (
+              <>
+                <Link to="/login" className="btn ghost small">Log in</Link>
+                <Link to="/login?mode=register" className="btn primary small">Sign up</Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -40,9 +42,7 @@ export function Layout() {
             <NavLink to="/wishlist">
               <HeartIcon size={17} /> Wishlist {count > 0 && <span className="nav-count">{count}</span>}
             </NavLink>
-            <span className="topnav-spacer" />
             {user?.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
-            <NavLink to="/organizer" className="host-link"><SparkleIcon size={17} /> List your event</NavLink>
           </div>
         </nav>
       </header>
@@ -58,17 +58,24 @@ export function Layout() {
 
 function AccountMenu() {
   const { user, logout } = useAuth()
+  const { theme, toggle } = useTheme()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   if (!user) return null
+  const firstName = user.username.split(/[\s._-]/)[0]
 
   const go = (to: string) => { setOpen(false); navigate(to) }
 
   return (
     <div className="account" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}>
-      <button type="button" className="avatar-btn" aria-haspopup="menu" aria-expanded={open}
+      <button type="button" className="account-chip" aria-haspopup="menu" aria-expanded={open}
               aria-label="Account menu" onClick={() => setOpen((o) => !o)}>
         <span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span>
+        <span className="account-chip-text">
+          <span className="muted">Hello,</span>
+          <b>{firstName}</b>
+        </span>
+        <ChevronDownIcon />
       </button>
       {open && (
         <div className="menu account-menu" role="menu">
@@ -81,7 +88,16 @@ function AccountMenu() {
           </div>
           <button type="button" role="menuitem" onClick={() => go('/bookings')}><TicketIcon size={17} /> My tickets</button>
           <button type="button" role="menuitem" onClick={() => go('/wishlist')}><HeartIcon size={17} /> Wishlist</button>
-          <button type="button" role="menuitem" onClick={() => go('/organizer')}><SparkleIcon size={17} /> List your event</button>
+          <button type="button" role="menuitem" onClick={() => go('/organizer')}><PlusIcon size={17} /> List your event</button>
+          {user.role === 'admin' && (
+            <button type="button" role="menuitem" onClick={() => go('/admin')}><CalendarIcon size={17} /> Admin dashboard</button>
+          )}
+          <hr />
+          <button type="button" role="menuitemcheckbox" aria-checked={theme === 'dark'} className="theme-row" onClick={toggle}>
+            {theme === 'dark' ? <MoonIcon size={17} /> : <SunIcon size={17} />}
+            <span>Dark mode</span>
+            <span className={`switch ${theme === 'dark' ? 'on' : ''}`} aria-hidden="true"><i /></span>
+          </button>
           <hr />
           <button type="button" role="menuitem" className="danger-text"
                   onClick={() => { setOpen(false); logout(); navigate('/') }}>
@@ -95,6 +111,7 @@ function AccountMenu() {
 
 function Footer() {
   const { cities, setCity } = useLocation()
+  const { theme, toggle } = useTheme()
   const navigate = useNavigate()
 
   return (
@@ -133,7 +150,10 @@ function Footer() {
       </div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Seat Lock. All rights reserved.</span>
-        <span>Secure checkout · Instant confirmation</span>
+        <button type="button" className="footer-theme" onClick={toggle}>
+          {theme === 'dark' ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+          {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+        </button>
       </div>
     </footer>
   )

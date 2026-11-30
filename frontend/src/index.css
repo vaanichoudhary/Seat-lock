@@ -29,6 +29,7 @@
   --pill-bg: rgba(255, 255, 255, 0.08);
   --pill-border: rgba(255, 255, 255, 0.1);
   --glow: rgba(168, 85, 247, 0.12);
+  --accent-soft: rgba(168, 85, 247, 0.16);
   --seat-booked-text: #5a5a70;
   --ok-text: #86efac;
   --warn-text: #fcd34d;
@@ -68,6 +69,7 @@
   --pill-bg: rgba(255, 255, 255, 0.75);
   --pill-border: rgba(20, 20, 28, 0.08);
   --glow: rgba(168, 85, 247, 0.08);
+  --accent-soft: rgba(147, 51, 234, 0.1);
   --ok-text: #15803d;
   --warn-text: #b45309;
   --bad-text: #be123c;
@@ -217,18 +219,61 @@ a { color: var(--accent); text-decoration: none; }
 }
 .topnav-inner::-webkit-scrollbar { display: none; }
 .topnav a {
-  position: relative; display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap;
-  padding: 0.7rem 0.85rem; color: var(--muted); font-weight: 600; font-size: 0.9rem;
-  transition: color 0.15s;
+  display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap;
+  margin: 0.45rem 0; padding: 0.45rem 0.95rem; border-radius: 999px;
+  color: var(--muted); font-weight: 600; font-size: 0.9rem;
+  transition: color 0.15s, background 0.15s;
 }
-.topnav a:hover { color: var(--text); }
-.topnav a.active { color: var(--text); }
-.topnav a.active::after {
-  content: ''; position: absolute; left: 0.85rem; right: 0.85rem; bottom: -1px; height: 2.5px;
-  border-radius: 3px 3px 0 0; background: var(--gradient);
+.topnav a:hover { color: var(--text); background: var(--surface-2); }
+.topnav a.active { color: var(--accent); background: var(--accent-soft); }
+.topnav a.active svg { stroke-width: 2.4; }
+
+/* "List your event": outlined pill in the top row */
+.host-btn {
+  height: 40px; padding: 0 1rem; gap: 0.4rem; border-radius: 999px; font-size: 0.88rem; white-space: nowrap;
+  background: transparent; color: var(--text); border: 1.5px solid var(--border);
 }
-.topnav-spacer { flex: 1; }
-.host-link { color: var(--accent) !important; }
+.host-btn:hover { border-color: var(--accent); color: var(--accent); filter: none; }
+.host-btn svg { color: var(--accent); }
+
+/* logged-in account: avatar + "Hello, name" */
+.account-chip {
+  height: 44px; gap: 0.55rem; padding: 0 0.7rem 0 0.3rem; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text);
+}
+.account-chip:hover:not(:disabled) { border-color: var(--accent); filter: none; }
+.account-chip[aria-expanded='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.account-chip > svg { color: var(--muted); transition: transform 0.2s; }
+.account-chip[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.account-chip-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.account-chip-text .muted { font-size: 0.68rem; font-weight: 500; }
+.account-chip-text b { font-size: 0.88rem; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-chip .avatar { width: 34px; height: 34px; }
+
+/* dark-mode switch inside the account menu */
+.theme-row span:nth-child(2) { flex: 1; text-align: left; }
+.switch {
+  position: relative; width: 36px; height: 20px; border-radius: 999px; flex-shrink: 0;
+  background: var(--border); transition: background 0.2s;
+}
+.switch i {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.2s;
+}
+.switch.on { background: var(--accent); }
+.switch.on i { transform: translateX(16px); }
+
+.footer-theme {
+  gap: 0.4rem; padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  background: var(--surface); color: var(--muted);
+}
+.footer-theme:hover:not(:disabled) { color: var(--text); filter: none; }
+
+@media (max-width: 760px) {
+  .host-btn { width: 40px; padding: 0; }
+  .host-btn span { display: none; }
+  .account-chip-text { display: none; }
+}
 .nav-count {
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
   background: var(--gradient); color: #fff; font-size: 0.72rem; font-weight: 800;
